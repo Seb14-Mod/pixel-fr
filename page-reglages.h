@@ -323,6 +323,19 @@ Page de secours, toujours disponible : <a href="/secours">/secours</a>.</p>
 <div id="notif"></div>
 <script>
 const $=id=>document.getElementById(id);
+// v1.22 : l'appareil ne garde que 4 connexions en attente (WiFiServer) et le navigateur en
+// ouvre jusqu'à 6 au chargement : des lectures échouaient (réglages non lus, image de fond
+// dite « introuvable »). Les lectures de l'appareil (GET) passent donc une par une, avec
+// deux nouvelles tentatives et 15 s au plus chacune. Les envois (POST) ne sont pas touchés.
+const fetchNatif=window.fetch.bind(window);let fileLectures=Promise.resolve();
+window.fetch=(url,o={})=>{
+  if((o.method&&o.method!=='GET')||/^https?:/i.test(String(url)))return fetchNatif(url,o);
+  const p=fileLectures.then(async()=>{for(let i=0;;i++){
+    try{return await fetchNatif(url,!o.signal&&window.AbortSignal&&AbortSignal.timeout?{...o,signal:AbortSignal.timeout(15000)}:o)}
+    catch(e){if(i>=2)throw e;await new Promise(r=>setTimeout(r,800*(i+1)))}}});
+  fileLectures=p.catch(()=>{});return p};
+let REGLAGES_LUS=false;  // v1.22 : pas d'enregistrement tant que les réglages n'ont pas été lus
+const REGLAGES_NON_LUS='Réglages non lus : rechargez la page avant d’enregistrer · Settings not loaded: reload the page before saving';
 // ─── Langue (v1.10). La page est écrite en français ; en anglais, elle charge
 // un dictionnaire (/langue-en.json, clé = texte français) et traduit tout ce
 // qu'elle affiche, y compris ce qui est ajouté ensuite (observateur). Textes
@@ -616,13 +629,14 @@ function lire(){
 // les réglages, ou pas du tout).
 const fondChoisi=()=>$('bFond').dataset.valeur||'';
 function apercuFond(){const v=fondChoisi(),i=$('bFondApercu');i.hidden=!v;if(v)i.src='/image/'+encodeURIComponent(v)}
+let FONDS_LUS=false;  // v1.22 : « introuvable » seulement si la liste des images a vraiment été lue
 function choisirFond(){const s=$('bFond'),v=fondChoisi();
-  if(s.options.length){if(v&&![...s.options].some(o=>o.value===v))s.add(new Option(v+t(' (introuvable sur l’appareil : fond noir)'),v));s.value=v}
+  if(s.options.length){if(v&&![...s.options].some(o=>o.value===v))s.add(new Option(FONDS_LUS?v+t(' (introuvable sur l’appareil : fond noir)'):v,v));s.value=v}
   apercuFond()}
 async function chargerFonds(){
   try{const d=await(await fetch('/images.json')).json(),s=$('bFond');
     const noms=d.images.filter(i=>!i.ignoree).map(i=>i.nom).sort((a,b)=>a.localeCompare(b));
-    s.innerHTML='';s.add(new Option('Aucune (fond noir)',''));noms.forEach(n=>s.add(new Option(n,n)));choisirFond()}catch(e){}}
+    FONDS_LUS=true;s.innerHTML='';s.add(new Option('Aucune (fond noir)',''));noms.forEach(n=>s.add(new Option(n,n)));choisirFond()}catch(e){}}
 async function envoyer(url,corps){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corps||{})});
   const d=await r.json();if(!d.ok)throw new Error(trErr(d.erreur)||t('refusé'));return d;
@@ -631,6 +645,7 @@ async function envoyer(url,corps){
 function ajouterAOrdre(nom){const v=[...Array(8).keys()].map(i=>$('o'+i).value);
   if(v.includes(nom))return 'deja';const libre=v.indexOf('');if(libre<0)return 'plein';$('o'+libre).value=nom;return 'ajoute'}
 $('enregistrer').onclick=async()=>{
+  if(!REGLAGES_LUS){notifier(REGLAGES_NON_LUS,true);return}  // v1.22 : n'écrase jamais les réglages avec une page vide
   const ajouts=[],manque=[];
   if(lireMessages().length){const r=ajouterAOrdre('message');if(r==='ajoute')ajouts.push(t('Message'));if(r==='plein')manque.push(t('Message'))}
   if([...document.querySelectorAll('#comptes .nom')].some(x=>x.value.trim())){const r=ajouterAOrdre('compte');if(r==='ajoute')ajouts.push(t('Compte à rebours'));if(r==='plein')manque.push(t('Compte à rebours'))}
@@ -649,7 +664,7 @@ $('bCOrigine').onclick=()=>{$('bCNom').value=COULEURS_BOURSE.nom;$('bCPrix').val
 $('bFond').addEventListener('input',()=>{$('bFond').dataset.valeur=$('bFond').value;apercuFond()});
 $('defaut').onclick=async()=>{
   if(!confirm(t('Revenir aux valeurs par défaut ? (les images et le WiFi ne sont pas touchés)')))return;
-  try{const d=await envoyer('/reglages/defaut');const l=d.reglages.langue;remplir(d.reglages);
+  try{const d=await envoyer('/reglages/defaut');const l=d.reglages.langue;remplir(d.reglages);REGLAGES_LUS=true;
     if((l==='en'?'en':'fr')!==LANGUE){location.reload();return}notifier(t('Valeurs par défaut rétablies'))}
   catch(e){notifier(t('Échec : ')+e.message,true)}};
 $('redemarrer').onclick=async()=>{if(!confirm(t('Redémarrer l’appareil ?')))return;
@@ -885,6 +900,6 @@ fetch('/reglages.json').then(r=>r.json()).then(async r=>{
     const e=await(await fetch('/etat.json')).json();
     if(e.reglages_enregistres===false){const x=await(await fetch('/reglages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({langue:'en'})})).json();if(x.ok)r=x.reglages}}catch(e){}
   await appliquerLangue(r.langue);$('lienYahoo').href=YAHOO()+'/';marquer(false);construire();
-  ouvrir((location.hash||'#ecrans').slice(1));chargerFuseaux();remplir(r);actualiserEtat()})
-  .catch(()=>{construire();ouvrir((location.hash||'#ecrans').slice(1));chargerFuseaux()});
+  ouvrir((location.hash||'#ecrans').slice(1));chargerFuseaux();remplir(r);REGLAGES_LUS=true;actualiserEtat()})
+  .catch(()=>{construire();ouvrir((location.hash||'#ecrans').slice(1));chargerFuseaux();notifier(REGLAGES_NON_LUS,true)});
 </script></body></html>)rawliteral";

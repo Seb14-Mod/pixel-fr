@@ -17,6 +17,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 #include "commun.h"
+#include "plantage.h"  // v1.22 : enregistreur de plantage (cause, adresse, pile d'appels)
 #include "texte.h"  // (v1.12 : secrets.h, facultatif, est inclus par reseau.h)
 #include "icones.h"
 #include "reglages.h"
@@ -182,7 +183,13 @@ void gererValidation() {
     if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
       firmwareValide = true;
       Preferences p;  // v1.18 : mise à jour réussie, compteur de relances remis à zéro
-      if (p.begin("pixelfr", false)) { if (p.getInt("maj_relances", 0)) p.putInt("maj_relances", 0); p.end(); }
+      if (p.begin("pixelfr", false)) {
+        if (p.getInt("maj_relances", 0)) p.putInt("maj_relances", 0);
+        // v1.22 : et celui des plantages (surveillerPlantages n'est pas appelé
+        // au premier démarrage d'une mise à jour : il restait à sa valeur d'avant).
+        if (p.getInt("plantages", 0)) p.putInt("plantages", 0);
+        p.end();
+      }
     }
   } else if (millis() > ABANDON_APRES_MS) {
     redemarrer();  // non validé → le chargeur revient au firmware précédent
@@ -312,6 +319,8 @@ void setup() {
     strlcpy(etapeAvantRedemarrage, etapeBoucle, sizeof etapeAvantRedemarrage);
   }
   cleEtape = CLE_ETAPE;
+  lirePlantage(cause);              // v1.22 : plantage noté avant ce redémarrage ?
+  installerEnregistreurPlantage();  // v1.22 : cœur 1 (le cœur 0 : tacheReseau)
   noterEtape("demarrage");
   simulerEchecMiseAJour();          // v1.18 : essai demandé par /diagnostic/echec-maj (une seule fois)
   relancerMiseAJourAvortee(cause);  // v1.18 (redémarre si une mise à jour est à relancer)

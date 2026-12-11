@@ -5,11 +5,30 @@ web settings page in **English or French**.
 *Firmware alternatif pour l'écran GeekMagic Pixel Display 64×32 — [version française plus bas](#français).*
 
 > Unofficial project, not affiliated with GeekMagic. “GeekMagic” is only used
-> to name the compatible hardware. **Beta:** tested on a single unit so far
-> (in daily use since November 2026).
+> to name the compatible hardware.
 >
 > **Personal project**: questions and suggestions are welcome. I will be glad to
 > help and I will answer your requests ([Issues](../../issues)).
+
+> [!WARNING]
+> This firmware was written entirely by an AI (Claude, by Anthropic), with a human
+> for the ideas, the instructions and the tests on a real display. It has not been
+> reviewed line by line by an experienced developer. Please read the code carefully
+> before installing it, especially the firmware update (`web.h`) and the start-up
+> safety checks (`pixel-fr.ino`). The display's USB port only supplies power: if a
+> firmware ever stopped it from starting, repairing it would mean opening the case
+> and wiring a 3.3 V USB-serial adapter. Use it at your own risk. The author declines
+> all responsibility for any malfunction of the display, loss of data (settings,
+> images) or any other problem. See the [licence](LICENSE) (MIT, no warranty).
+
+> [!NOTE]
+> **Beta**: tested only on a single GeekMagic Pixel Display 64×32 (ESP32-D0WD-V3
+> chip, 8 MB flash, no PSRAM), in daily use since November 2026, installed over
+> GeekMagic firmware 1.0.19, whose boot loader and partition table pixel-fr keeps.
+> Other GeekMagic products, or other versions of the hardware or of the original
+> firmware, may use a different chip, wiring, LED panel or partition table: pixel-fr
+> will probably not work on them without changes. If in doubt, open an
+> [Issue](../../issues) before installing.
 
 <p align="center"><img src="docs/images/en-horloge-blocs.gif" width="512" alt="Falling blocks clock with seconds, on the 64×32 LED display"></p>
 <p align="center"><b><a href="https://seb14-mod.github.io/pixel-fr/">Illustrated presentation</a></b> · <a href="#screenshots">Screenshots</a> · <a href="#whats-different-from-the-geekmagic-firmware">Differences with the GeekMagic firmware</a> · <a href="../../releases/latest">Download</a></p>
@@ -45,7 +64,7 @@ updates… and, of course, French and English.
 
 ## Screenshots
 
-Exact captures of the display, drawn as LEDs.
+Exact captures of the display (taken from its own `/capture.bmp` address, since 1.22), drawn as LEDs.
 
 <table>
 <tr><td><img src="docs/images/en-horloge-morphing.gif" width="384" alt="Morphing clock"><br><sub>Morphing clock</sub></td>
@@ -141,6 +160,12 @@ redistributed here.
   already set; `config-perso.h` for your own default city and stock list.
 - Memory is tight (no PSRAM, each secure connection needs about 45 KB in one block):
   after a change, check `/etat.json` (`https` failures, lowest free memory).
+- The esp32 core 2.0.14 has a bug: after a secure connection is closed, `WiFiClientSecure`
+  calls `close(0)` and closes **file number 0** of the device, whatever it is. pixel-fr works
+  around it with `ClientTls` (`donnees.h`): keep it if you change the network code.
+- After a crash, `/etat.json` shows a `plantage` field (cause, address, task, call stack).
+  Decode the addresses with the `.elf` file **of the same build**:
+  `xtensa-esp32-elf-addr2line -pfiaC -e build/pixel-fr.ino.elf <addresses>`.
 
 ```
 arduino-cli compile --fqbn esp32:esp32:adafruit_feather_esp32_v2:PSRAM=disabled,DebugLevel=none --output-dir build .
@@ -167,9 +192,32 @@ MIT, see [LICENSE](LICENSE). Third-party components and data: [THIRD-PARTY-NOTIC
 
 **Firmware alternatif pour l'écran GeekMagic Pixel Display 64×32**, avec une page de
 réglages en **français ou en anglais**. Projet non officiel, sans lien avec GeekMagic.
-**Bêta** : essayé sur un seul écran pour l'instant (utilisé tous les jours depuis
-novembre 2026). **Projet personnel** : questions et suggestions bienvenues, j'aiderai
-avec plaisir et je répondrai à vos demandes ([Issues](../../issues)).
+**Projet personnel** : questions et suggestions bienvenues, j'aiderai avec plaisir et
+je répondrai à vos demandes ([Issues](../../issues)).
+
+> **⚠️ Avertissement**
+>
+> Ce firmware a été entièrement écrit par une IA (Claude, d'Anthropic), avec un humain
+> pour les idées, les instructions et les essais sur un vrai écran. Il n'a pas été relu
+> ligne par ligne par un développeur expérimenté. Veuillez lire attentivement le code
+> avant de l'installer, en particulier la mise à jour du firmware (`web.h`) et les
+> sécurités de démarrage (`pixel-fr.ino`). La prise USB de l'écran ne sert qu'à
+> l'alimentation : si un firmware l'empêchait un jour de démarrer, il faudrait ouvrir
+> le boîtier et brancher un adaptateur USB-série 3,3 V pour le réparer. Son utilisation
+> se fait à vos risques et périls. L'auteur décline toute responsabilité en cas de
+> dysfonctionnement de l'écran, de perte de données (réglages, images) ou de tout autre
+> problème. Voir la [licence](LICENSE) (MIT, sans garantie).
+
+> **Remarque**
+>
+> **Bêta** : testé uniquement sur un seul GeekMagic Pixel Display 64×32 (puce
+> ESP32-D0WD-V3, 8 Mo de flash, sans PSRAM), utilisé tous les jours depuis novembre
+> 2026, installé par-dessus le firmware GeekMagic 1.0.19, dont pixel-fr garde le
+> programme de démarrage et la table de partitions. Les autres produits GeekMagic, ou
+> une autre version du matériel ou du firmware d'origine, peuvent avoir une autre puce,
+> un autre câblage, un autre panneau de LED ou une autre table de partitions : pixel-fr
+> n'y fonctionnera probablement pas sans modifications. En cas de doute, ouvrez une
+> [Issue](../../issues) avant d'installer.
 
 **Pourquoi ce projet** : au départ, je voulais seulement **traduire** le firmware
 GeekMagic en français. Au fil des idées, c'est devenu **un nouveau firmware**, écrit
@@ -196,7 +244,7 @@ le français et l'anglais.
 
 ### Captures d'écran
 
-Captures exactes de l'écran, dessinées en LED.
+Captures exactes de l'écran (prises à sa propre adresse `/capture.bmp`, depuis la 1.22), dessinées en LED.
 
 <table>
 <tr><td><img src="docs/images/fr-horloge-blocs.gif" width="384" alt="Horloge à blocs qui tombent"><br><sub>Horloge à blocs, secondes comprises</sub></td>

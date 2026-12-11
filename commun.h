@@ -16,7 +16,7 @@ enum TypeEcran { ECRAN_HORLOGE, ECRAN_METEO, ECRAN_BOURSE, ECRAN_IMAGES, ECRAN_M
 
 #include "config.h"
 
-static const char *const VERSION_FIRMWARE = "pixel-fr 1.21";
+static const char *const VERSION_FIRMWARE = "pixel-fr 1.22";
 
 // Langue de l'écran (v1.10) : 0 = français, 1 = anglais (réglage « langue »,
 // recopié ici par appliquerReglages / chargerReglages). T("…", "…") choisit le texte.

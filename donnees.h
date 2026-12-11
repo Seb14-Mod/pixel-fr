@@ -100,8 +100,28 @@ void appliquerReglages(const Reglages &nouveaux) {
 // cours échouaient (HTTP -1) avec la 1.9, qui a 6 Ko de moins de libre.
 // Désormais, tous les cours d'une mise à jour passent par UNE connexion à
 // Yahoo, gardée ouverte le temps de la mise à jour (HTTP keep-alive).
+// v1.22 : contournement d'un défaut du cœur ESP32 2.0.14 (ssl_client.cpp,
+// stop_ssl_socket) : après la fermeture d'une connexion sécurisée, tout son
+// état est remis à ZÉRO, numéro de connexion compris (0 au lieu de -1). Le
+// stop() suivant (HTTPClient::end, puis la destruction) fait alors close(0) :
+// il ferme le FICHIER numéro 0 de l'appareil, quel qu'il soit. Le 11/12/2026,
+// c'était l'image que la page web était en train d'envoyer (aperçu du fond
+// Bourse II juste après un changement de langue) → lecture d'un fichier fermé
+// → plantage (prouvé par le journal des fichiers : 2 close(0) par requête).
+// Une connexion réseau n'a jamais le numéro 0 (lwIP commence à 48) : on remet
+// -1 après chaque stop() et avant la destruction (qui rappelle stop()).
+class ClientTls : public WiFiClientSecure {
+ public:
+  void stop() override {
+    if (sslclient->socket == 0) sslclient->socket = -1;
+    WiFiClientSecure::stop();
+    sslclient->socket = -1;
+  }
+  ~ClientTls() { stop(); }  // ferme proprement ici : le stop() de la destruction ne fera plus rien
+};
+
 struct SessionHttps {
-  WiFiClientSecure client;
+  ClientTls client;
   HTTPClient http;
   explicit SessionHttps(bool garderOuverte) {
     client.setInsecure();  // données publiques en lecture seule
@@ -466,6 +486,7 @@ void commencerConnexions() {
 void finirConnexions() { connexionsEnCours = false; }
 
 void tacheReseau(void *) {
+  installerEnregistreurPlantage();  // v1.22 : table du cœur 0 (plantage.h)
   uint32_t derniereMeteo = 0, derniereBourse = 0, versionVue = 0;
   bool premiereMeteo = true, premiereBourse = true;
   // v1.10 : cours ratés à la dernière mise à jour → UN nouvel essai 20 s plus

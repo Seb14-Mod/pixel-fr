@@ -53,6 +53,9 @@ td:first-child{color:var(--doux);white-space:nowrap}
 td.pf{color:var(--texte)}
 td.pf b{color:var(--accent)}
 .note{color:var(--doux);font-size:15px;margin-top:16px}
+.avertissement{background:#1b1608;border:1px solid #5a4510;border-radius:12px;padding:16px 18px;margin-top:20px;font-size:15px;color:var(--doux)}
+.avertissement b{color:var(--accent2)}
+.avertissement p{margin:0 0 8px}.avertissement p:last-child{margin:0}
 ol.etapes{counter-reset:e;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 ol.etapes li{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:18px 18px 18px 58px;position:relative;color:var(--doux);font-size:15px}
 ol.etapes li::before{counter-increment:e;content:counter(e);position:absolute;left:18px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#001018;font-weight:700;text-align:center;line-height:28px}
@@ -223,6 +226,14 @@ footer{border-top:1px solid var(--trait);padding:28px 0 40px;color:var(--doux);f
   </ol>
   <p class="note" data-l="fr">Projet personnel, en bêta. Une question, un souci, une idée ? Ouvrez une demande dans les <a href="https://github.com/Seb14-Mod/pixel-fr/issues">Issues</a> : j'aiderai avec plaisir. Retour au firmware GeekMagic possible à tout moment par la page <code>/secours</code>. Détails dans le <a href="https://github.com/Seb14-Mod/pixel-fr#readme">mode d'emploi</a>.</p>
   <p class="note" data-l="en">Personal project, in beta. A question, a problem, an idea? Open a request in the <a href="https://github.com/Seb14-Mod/pixel-fr/issues">Issues</a>: I will be glad to help. You can go back to the GeekMagic firmware at any time from the <code>/secours</code> page. Details in the <a href="https://github.com/Seb14-Mod/pixel-fr#readme">user guide</a>.</p>
+  <div class="avertissement" data-l="fr">
+    <p><b>⚠️ Avertissement.</b> Ce firmware a été entièrement écrit par une IA (Claude, d'Anthropic), avec un humain pour les idées, les instructions et les essais sur un vrai écran. Il n'a pas été relu ligne par ligne par un développeur expérimenté : lisez attentivement le code avant de l'installer, en particulier la mise à jour du firmware (<code>web.h</code>) et les sécurités de démarrage (<code>pixel-fr.ino</code>). La prise USB de l'écran ne sert qu'à l'alimentation : si un firmware l'empêchait un jour de démarrer, il faudrait ouvrir le boîtier pour le réparer. Utilisation à vos risques et périls ; l'auteur décline toute responsabilité en cas de dysfonctionnement, de perte de données ou de tout autre problème (<a href="https://github.com/Seb14-Mod/pixel-fr/blob/main/LICENSE">licence MIT</a>, sans garantie).</p>
+    <p><b>Remarque.</b> Testé uniquement sur un seul GeekMagic Pixel Display 64×32 (ESP32-D0WD-V3, 8 Mo de flash, sans PSRAM), installé par-dessus le firmware GeekMagic 1.0.19. Les autres produits GeekMagic, ou une autre version du matériel ou du firmware d'origine, peuvent être différents : pixel-fr n'y fonctionnera probablement pas sans modifications. En cas de doute, ouvrez une <a href="https://github.com/Seb14-Mod/pixel-fr/issues">Issue</a> avant d'installer.</p>
+  </div>
+  <div class="avertissement" data-l="en">
+    <p><b>⚠️ Warning.</b> This firmware was written entirely by an AI (Claude, by Anthropic), with a human for the ideas, the instructions and the tests on a real display. It has not been reviewed line by line by an experienced developer: please read the code carefully before installing it, especially the firmware update (<code>web.h</code>) and the start-up safety checks (<code>pixel-fr.ino</code>). The display's USB port only supplies power: if a firmware ever stopped it from starting, repairing it would mean opening the case. Use it at your own risk; the author declines all responsibility for any malfunction, loss of data or any other problem (<a href="https://github.com/Seb14-Mod/pixel-fr/blob/main/LICENSE">MIT licence</a>, no warranty).</p>
+    <p><b>Note.</b> Tested only on a single GeekMagic Pixel Display 64×32 (ESP32-D0WD-V3, 8 MB flash, no PSRAM), installed over GeekMagic firmware 1.0.19. Other GeekMagic products, or other versions of the hardware or of the original firmware, may differ: pixel-fr will probably not work on them without changes. If in doubt, open an <a href="https://github.com/Seb14-Mod/pixel-fr/issues">Issue</a> before installing.</p>
+  </div>
 </section>
 
 <footer>

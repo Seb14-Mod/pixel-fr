@@ -34,7 +34,7 @@ String jsonEtat() {
   String j;
   // v1.8.1 : une seule réservation (sinon, mémoire juste, des champs pouvaient
   // manquer) ; v1.9 : plus grande (10 noms longs) et réessayée une seconde au plus.
-  for (int essai = 0; essai < 10 && !j.reserve(3200); essai++) delay(100);
+  for (int essai = 0; essai < 10 && !j.reserve(3600); essai++) delay(100);  // v1.22 : + plantage
   j = "{";
   j += "\"firmware\":\"" + String(VERSION_FIRMWARE) + "\"";
   j += ",\"valide\":" + String(firmwareValide ? "true" : "false");
@@ -104,6 +104,8 @@ String jsonEtat() {
   const esp_partition_t *p = esp_ota_get_running_partition();
   j += ",\"emplacement\":\"" + String(p ? p->label : "?") + "\"";
   j += ",\"cause_code\":" + String((int)esp_reset_reason());
+  j += jsonPlantage();  // v1.22 : où le plantage a eu lieu (plantage.h)
+  j += jsonJournalFichiers();  // (version de diagnostic seulement)
   j += ",\"memoire_min\":" + String(ESP.getMinFreeHeap());
   j += ",\"https\":{\"reussies\":" + String(nbReussitesHttps) + ",\"echecs\":" + String(nbEchecsHttps) + "}";
   // v1.12 : point d'accès de configuration (jamais son mot de passe : il est sur
@@ -468,6 +470,35 @@ void demarrerWeb() {
     noterEtape("web etat");
     serveur.send(200, "application/json; charset=utf-8", jsonEtat());
   });
+  // Capture d'écran (v1.22) : la toile 64x32 telle qu'envoyée à l'écran, en BMP
+  // 24 bits (6 198 octets). Envoyée ligne par ligne (192 octets) : aucune grosse
+  // réservation de mémoire, même pendant une connexion sécurisée.
+  serveur.on("/capture.bmp", HTTP_GET, []() {
+    noterEtape("web capture");
+    if (!toile) { serveur.send(503, "text/plain; charset=utf-8", "écran non initialisé"); return; }
+    constexpr uint32_t TAILLE_LIGNE = LARGEUR * 3, TAILLE = 54 + TAILLE_LIGNE * HAUTEUR;
+    uint8_t entete[54] = {'B', 'M'};
+    auto ecrire32 = [&entete](int pos, uint32_t v) { for (int k = 0; k < 4; k++) entete[pos + k] = (v >> (8 * k)) & 0xFF; };
+    ecrire32(2, TAILLE); ecrire32(10, 54); ecrire32(14, 40); ecrire32(18, LARGEUR);
+    ecrire32(22, HAUTEUR);  // hauteur positive : lignes rangées du bas vers le haut
+    entete[26] = 1; entete[28] = 24; ecrire32(34, TAILLE_LIGNE * HAUTEUR);
+    serveur.setContentLength(TAILLE);
+    serveur.sendHeader("Cache-Control", "no-store");
+    serveur.send(200, "image/bmp", "");
+    serveur.sendContent((const char *)entete, sizeof entete);
+    const uint16_t *points = toile->getBuffer();
+    uint8_t ligne[TAILLE_LIGNE];
+    for (int y = HAUTEUR - 1; y >= 0; y--) {
+      for (int x = 0; x < LARGEUR; x++) {  // RGB565 → 8 bits par couleur, ordre B, V, R du BMP
+        uint16_t c = points[y * LARGEUR + x];
+        uint8_t r = (c >> 11) & 0x1F, v = (c >> 5) & 0x3F, b = c & 0x1F;
+        ligne[x * 3] = (b << 3) | (b >> 2);
+        ligne[x * 3 + 1] = (v << 2) | (v >> 4);
+        ligne[x * 3 + 2] = (r << 3) | (r >> 2);
+      }
+      serveur.sendContent((const char *)ligne, TAILLE_LIGNE);
+    }
+  });
   serveur.on("/suivant", HTTP_GET, []() {
     passerEcranSuivant();
     serveur.sendHeader("Location", "/");
@@ -480,6 +511,15 @@ void demarrerWeb() {
     serveur.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
     noterEtape("essai du chien de garde");
     for (;;) delay(100);
+  });
+  // Essai de l'enregistreur de plantage (v1.22) : écriture volontaire à une
+  // adresse interdite → redémarrage, puis « plantage » dans /etat.json.
+  serveur.on("/diagnostic/plantage", HTTP_POST, []() {
+    serveur.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
+    serveur.client().stop();
+    delay(200);
+    noterEtape("essai de l'enregistreur de plantage");
+    *(volatile uint32_t *)0x10 = 1;
   });
   // Essai du point d'accès (v1.12) : allumé N minutes (1 à 15) SANS couper le
   // WiFi, pour vérifier avec un téléphone l'écran d'installation et la page qui
