@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pixel-fr — free firmware for the GeekMagic Pixel Display 64×32</title>
+<meta name="description" content="pixel-fr: open source firmware, in French or English, for the GeekMagic Pixel Display 64×32 LED matrix. Clocks, weather, stocks, messages, countdowns.">
+<style>
+:root{--fond:#0b0d10;--carte:#14181d;--trait:#262c33;--texte:#e8ecf0;--doux:#9aa4ae;--accent:#00c8ff;--accent2:#ffc800}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+body[data-langue=fr] [data-l=en],body[data-langue=en] [data-l=fr]{display:none}
+.page{max-width:1080px;margin:0 auto;padding:0 20px}
+header.haut{display:flex;justify-content:space-between;align-items:center;padding:16px 0}
+.marque{font-weight:700;letter-spacing:.04em;color:var(--texte);text-decoration:none}
+.marque b{color:var(--accent)}
+.langues button{background:none;border:1px solid var(--trait);color:var(--doux);padding:4px 10px;border-radius:6px;cursor:pointer;font:inherit;font-size:14px}
+.langues button[aria-pressed=true]{color:var(--fond);background:var(--accent);border-color:var(--accent)}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding:40px 0 56px}
+.hero h1{font-size:clamp(34px,5vw,54px);line-height:1.1;margin:0 0 14px}
+.hero h1 span.ff{color:var(--accent)}
+.hero p.accroche{font-size:19px;color:var(--doux);margin:0 0 24px}
+.boutons{display:flex;flex-wrap:wrap;gap:10px}
+.bouton{display:inline-block;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;border:1px solid var(--trait);color:var(--texte)}
+.bouton.principal{background:var(--accent);color:#001018;border-color:var(--accent)}
+.etiquettes{margin-top:18px;color:var(--doux);font-size:14px}
+.cadre{background:#050506;border-radius:14px;padding:14px;box-shadow:0 0 0 1px #1c2026,0 20px 60px rgba(0,200,255,.08)}
+.cadre img{display:block;width:100%;height:auto;border-radius:4px}
+section{padding:44px 0;border-top:1px solid var(--trait)}
+section h2{font-size:28px;margin:0 0 8px}
+section p.intro{color:var(--doux);margin:0 0 26px;max-width:760px}
+.atouts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.atout{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:18px}
+.atout h3{margin:0 0 6px;font-size:17px}
+.atout p{margin:0;color:var(--doux);font-size:15px}
+.galerie{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+figure{margin:0}
+figure .cadre{padding:10px}
+figcaption{margin-top:9px;font-size:15px;color:var(--doux)}
+figcaption b{color:var(--texte)}
+.reglages{max-width:860px}
+.reglages img{width:100%;height:auto;border-radius:10px;border:1px solid var(--trait);display:block}
+.onglets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.onglets button{background:var(--carte);border:1px solid var(--trait);color:var(--doux);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:14px}
+.onglets button[aria-pressed=true]{color:var(--texte);border-color:var(--accent)}
+.tableau{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--trait)}
+thead th{color:var(--doux);font-weight:600}
+td:first-child{color:var(--doux);white-space:nowrap}
+td.pf{color:var(--texte)}
+td.pf b{color:var(--accent)}
+.note{color:var(--doux);font-size:15px;margin-top:16px}
+ol.etapes{counter-reset:e;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+ol.etapes li{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:18px 18px 18px 58px;position:relative;color:var(--doux);font-size:15px}
+ol.etapes li::before{counter-increment:e;content:counter(e);position:absolute;left:18px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#001018;font-weight:700;text-align:center;line-height:28px}
+ol.etapes li b{color:var(--texte)}
+code{background:#1b2027;padding:1px 6px;border-radius:4px;font-size:.92em}
+footer{border-top:1px solid var(--trait);padding:28px 0 40px;color:var(--doux);font-size:14px}
+@media (max-width:820px){.hero{grid-template-columns:1fr}.atouts,ol.etapes{grid-template-columns:1fr}.galerie{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-langue="en">
+<div class="page">
+
+<header class="haut">
+  <a class="marque" href="https://github.com/Seb14-Mod/pixel-fr">pixel<b>-fr</b></a>
+  <div class="langues" role="group" aria-label="Langue / Language">
+    <button type="button" data-choix="fr" aria-pressed="false">Français</button>
+    <button type="button" data-choix="en" aria-pressed="true">English</button>
+  </div>
+</header>
+
+<div class="hero">
+  <div>
+    <h1><span data-l="fr">Votre écran 64×32,<br><span class="ff">en français</span></span><span data-l="en">Your 64×32 display,<br><span class="ff">your way</span></span></h1>
+    <p class="accroche" data-l="fr">pixel-fr est un firmware libre pour le GeekMagic Pixel Display 64×32 : horloges, météo, bourse, messages, comptes à rebours, et une page de réglages en français ou en anglais.</p>
+    <p class="accroche" data-l="en">pixel-fr is an open source firmware for the GeekMagic Pixel Display 64×32: clocks, weather, stocks, messages, countdowns, and a settings page in English or French.</p>
+    <div class="boutons">
+      <a class="bouton principal" href="https://github.com/Seb14-Mod/pixel-fr/releases/latest"><span data-l="fr">Télécharger</span><span data-l="en">Download</span></a>
+      <a class="bouton" href="https://github.com/Seb14-Mod/pixel-fr#readme"><span data-l="fr">Mode d'emploi</span><span data-l="en">User guide</span></a>
+      <a class="bouton" href="https://github.com/Seb14-Mod/pixel-fr"><span data-l="fr">Code source</span><span data-l="en">Source code</span></a>
+    </div>
+    <p class="etiquettes"><span data-l="fr">Licence MIT · bêta · installation sans câble · projet non officiel, sans lien avec GeekMagic</span><span data-l="en">MIT licence · beta · no cable needed · unofficial project, not affiliated with GeekMagic</span></p>
+  </div>
+  <div class="cadre"><img data-img="horloge-blocs.gif" src="images/en-horloge-blocs.gif" width="512" height="256" alt="Falling blocks clock"></div>
+</div>
+
+<section id="histoire">
+  <h2><span data-l="fr">Pourquoi ce projet</span><span data-l="en">Why this project</span></h2>
+  <p class="intro" data-l="fr">Au départ, je voulais seulement <b>traduire</b> le firmware GeekMagic en français. Au fil des idées, c'est devenu <b>un nouveau firmware</b>, écrit de zéro, avec plein de nouvelles options et de personnalisations : nouveaux écrans, ordre libre, couleurs, messages, comptes à rebours, mises à jour sûres… et bien sûr le français et l'anglais. Je le partage pour que d'autres en profitent : questions et suggestions sont les bienvenues, j'aiderai avec plaisir et je répondrai à vos demandes.</p>
+  <p class="intro" data-l="en">At first, I only wanted to <b>translate</b> the GeekMagic firmware into French. Along the way, the ideas kept coming, and it became <b>a whole new firmware</b>, written from scratch, with plenty of new options and ways to make the display your own: new screens, free order, colours, messages, countdowns, safe updates… and, of course, French and English. I share it so others can enjoy it too: questions and suggestions are welcome, I will be glad to help and I will answer your requests.</p>
+</section>
+
+<section id="atouts">
+  <h2><span data-l="fr">Ce qui change</span><span data-l="en">What changes</span></h2>
+  <p class="intro" data-l="fr">Toutes les images de cette page sont des captures exactes de l'écran, dessinées point par point comme sur la matrice de LED.</p>
+  <p class="intro" data-l="en">Every image on this page is an exact capture of the display, drawn dot by dot like the LED matrix.</p>
+  <div class="atouts">
+    <div class="atout"><h3><span data-l="fr">Français ou anglais</span><span data-l="en">English or French</span></h3><p data-l="fr">La page de réglages et tout ce qui s'affiche, jusqu'à la fête du jour.</p><p data-l="en">The settings page and everything on the display.</p></div>
+    <div class="atout"><h3><span data-l="fr">Météo sans clé</span><span data-l="en">Weather, no key</span></h3><p data-l="fr">Open-Meteo : on cherche la ville par son nom, c'est tout. Trois pages météo et une alerte pluie.</p><p data-l="en">Open-Meteo: search your city by name, that's it. Three weather pages and a rain alert.</p></div>
+    <div class="atout"><h3><span data-l="fr">Bourse dans votre devise</span><span data-l="en">Stocks in your currency</span></h3><p data-l="fr">Le nom de la société, le cours converti (euro, dollar, livre…), la courbe du jour.</p><p data-l="en">The company name, the price converted (euro, dollar, pound…), the day curve.</p></div>
+    <div class="atout"><h3><span data-l="fr">Messages et comptes à rebours</span><span data-l="en">Messages and countdowns</span></h3><p data-l="fr">6 messages programmables (jours, heures, dates) et 8 comptes à rebours, sur fond d'image si l'on veut.</p><p data-l="en">6 scheduled messages (days, hours, dates) and 8 countdowns, over a background image if you like.</p></div>
+    <div class="atout"><h3><span data-l="fr">Ordre libre</span><span data-l="en">Free order</span></h3><p data-l="fr">Choisissez les écrans, leur ordre (8 étapes) et la durée de chacun. Tout s'applique aussitôt.</p><p data-l="en">Pick the screens, their order (8 steps) and how long each stays. Changes apply at once.</p></div>
+    <div class="atout"><h3><span data-l="fr">Mises à jour sûres</span><span data-l="en">Safe updates</span></h3><p data-l="fr">Si une nouvelle version ne démarre pas, l'écran revient seul à la précédente.</p><p data-l="en">If a new version fails to start, the display goes back to the previous one by itself.</p></div>
+  </div>
+</section>
+
+<section id="horloges">
+  <h2><span data-l="fr">Horloges</span><span data-l="en">Clocks</span></h2>
+  <p class="intro" data-l="fr">Quatre styles, ou en alternance. Secondes en option, couleurs au choix, 12 ou 24 h, 60 fuseaux horaires avec l'heure d'été automatique.</p>
+  <p class="intro" data-l="en">Four styles, or alternating. Optional seconds, your colours, 12 or 24 h, 60 time zones with automatic daylight saving.</p>
+  <div class="galerie">
+    <figure><div class="cadre"><img loading="lazy" data-img="horloge-blocs.gif" src="images/en-horloge-blocs.gif" width="512" height="256" alt=""></div><figcaption><b data-l="fr">Blocs qui tombent</b><b data-l="en">Falling blocks</b> — <span data-l="fr">écrite de zéro ; les secondes tombent aussi.</span><span data-l="en">written from scratch; the seconds fall too.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="horloge-morphing.gif" src="images/en-horloge-morphing.gif" width="512" height="256" alt=""></div><figcaption><b>Morphing</b> — <span data-l="fr">les chiffres se transforment.</span><span data-l="en">digits morph into each other.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="horloge-classique.png" src="images/en-horloge-classique.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Classique</b><b data-l="en">Classic</b> — <span data-l="fr">avec la barre des secondes.</span><span data-l="en">with the seconds bar.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="horloge-meteo.png" src="images/en-horloge-meteo.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Horloge météo</b><b data-l="en">Weather clock</b> — <span data-l="fr">l'heure, le temps et la température.</span><span data-l="en">time, sky and temperature.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="meteo">
+  <h2><span data-l="fr">Météo</span><span data-l="en">Weather</span></h2>
+  <p class="intro" data-l="fr">Données Open-Meteo, sans inscription ni clé. Icônes animées, détails, prévisions sur trois jours, et une alerte quand la pluie arrive dans l'heure.</p>
+  <p class="intro" data-l="en">Open-Meteo data, no sign-up and no key. Animated icons, details, a 3-day forecast, and an alert when rain is coming within the hour.</p>
+  <div class="galerie">
+    <figure><div class="cadre"><img loading="lazy" data-img="meteo-anime.gif" src="images/en-meteo-anime.gif" width="512" height="256" alt=""></div><figcaption><b data-l="fr">Maintenant</b><b data-l="en">Now</b> — <span data-l="fr">grande icône animée.</span><span data-l="en">large animated icon.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="meteo-2.png" src="images/en-meteo-2.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Détails</b><b data-l="en">Details</b> — <span data-l="fr">ressenti, vent, humidité, lever et coucher du soleil.</span><span data-l="en">feels like, wind, humidity, sunrise and sunset.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="meteo-3.png" src="images/en-meteo-3.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">3 jours</b><b data-l="en">3 days</b> — <span data-l="fr">mini et maxi.</span><span data-l="en">low and high.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="pluie.png" src="images/en-pluie.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Alerte pluie</b><b data-l="en">Rain alert</b> — <span data-l="fr">s'intercale quand la pluie arrive.</span><span data-l="en">shows up when rain is on its way.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="bourse">
+  <h2><span data-l="fr">Bourse</span><span data-l="en">Stocks</span></h2>
+  <p class="intro" data-l="fr">10 actions, indices, devises ou matières premières (Yahoo Finance), avec un champ de recherche sur la page pour trouver un code.</p>
+  <p class="intro" data-l="en">10 stocks, indices, currencies or commodities (Yahoo Finance), with a search box on the page to find a symbol.</p>
+  <div class="galerie">
+    <figure><div class="cadre"><img loading="lazy" data-img="bourse-1.png" src="images/en-bourse-1.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Indice</b><b data-l="en">Index</b> — <span data-l="fr">courbe de la journée, ligne de la clôture de la veille.</span><span data-l="en">day curve, line at the previous close.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="bourse-3.png" src="images/en-bourse-3.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Action américaine</b><b data-l="en">US stock</b> — <span data-l="fr">nom de la société, cours converti en euros (≈).</span><span data-l="en">company name, price converted to euros (≈).</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="bourse2.png" src="images/en-bourse2.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Sur image de fond</b><b data-l="en">Over a background</b> — <span data-l="fr">votre image, assombrie pour rester lisible.</span><span data-l="en">your own image, dimmed to stay readable.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="bourse-2.png" src="images/en-bourse-2.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Indices, actions, devises, or…</b><b data-l="en">Indices, stocks, currencies, gold…</b> — <span data-l="fr">courbe sur 1 jour, 5 jours, 1 mois, 6 mois ou 1 an.</span><span data-l="en">curve over 1 day, 5 days, 1 month, 6 months or 1 year.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="messages">
+  <h2><span data-l="fr">Messages, comptes à rebours, éphéméride</span><span data-l="en">Messages, countdowns, almanac</span></h2>
+  <p class="intro" data-l="fr">Des écrans qui n'existent pas dans le firmware d'origine. Les messages peuvent contenir l'heure, la température, le temps ou la fête du jour, et ne passer que certains jours ou à certaines heures.</p>
+  <p class="intro" data-l="en">Screens the original firmware does not have. Messages can include the time, temperature, weather or the day's name day, and only show on some days or hours.</p>
+  <div class="galerie">
+    <figure><div class="cadre"><img loading="lazy" data-img="message.gif" src="images/en-message.gif" width="512" height="256" alt=""></div><figcaption><b data-l="fr">Message défilant</b><b data-l="en">Scrolling message</b> — <span data-l="fr">« Il fait {temp} à Paris · Bonne fête {fete} ! »</span><span data-l="en">“{temp} in Paris · {weather} · Have a nice day!”</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="compte-1.png" src="images/en-compte-1.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Compte à rebours</b><b data-l="en">Countdown</b> — <span data-l="fr">jours, puis heures, minutes, secondes.</span><span data-l="en">days, then hours, minutes, seconds.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="compte-2.png" src="images/en-compte-2.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Sur image de fond</b><b data-l="en">Over a background</b> — <span data-l="fr">une image par compte à rebours.</span><span data-l="en">one image per countdown.</span></figcaption></figure>
+    <figure><div class="cadre"><img loading="lazy" data-img="ephemeride-1.png" src="images/en-ephemeride-1.png" width="640" height="320" alt=""></div><figcaption><b data-l="fr">Éphéméride</b><b data-l="en">Almanac</b> — <span data-l="fr">date, fête du jour, puis soleil et lune.</span><span data-l="en">date and week, then sun and moon.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="reglages">
+  <h2><span data-l="fr">La page de réglages</span><span data-l="en">The settings page</span></h2>
+  <p class="intro" data-l="fr">Une seule page, à onglets, sur ordinateur comme sur téléphone. Chaque changement s'applique aussitôt, la luminosité s'essaie en direct. Cliquez sur un onglet ci-dessous pour le voir.</p>
+  <p class="intro" data-l="en">A single page with tabs, on a computer or a phone. Every change applies at once, brightness is previewed live. Click a tab below to see it.</p>
+  <div class="onglets" role="group">
+    <button type="button" data-page="ecrans" aria-pressed="true"><span data-l="fr">Écrans</span><span data-l="en">Screens</span></button>
+    <button type="button" data-page="horloge" aria-pressed="false"><span data-l="fr">Horloge</span><span data-l="en">Clock</span></button>
+    <button type="button" data-page="bourse" aria-pressed="false"><span data-l="fr">Bourse</span><span data-l="en">Stocks</span></button>
+    <button type="button" data-page="message" aria-pressed="false"><span data-l="fr">Messages</span><span data-l="en">Messages</span></button>
+  </div>
+  <div class="reglages">
+    <img id="capturePage" src="images/page-en-ecrans.png" alt="">
+  </div>
+</section>
+
+<section id="differences">
+  <h2><span data-l="fr">Différences avec le firmware GeekMagic</span><span data-l="en">Differences from the GeekMagic firmware</span></h2>
+  <p class="intro" data-l="fr">Par rapport au firmware d'origine (version 1.0.19).</p>
+  <p class="intro" data-l="en">Compared with the original firmware (version 1.0.19).</p>
+  <div class="tableau" data-l="fr"><table>
+    <thead><tr><th></th><th>Firmware GeekMagic</th><th>pixel-fr</th></tr></thead>
+    <tbody>
+    <tr><td>Langue</td><td>Anglais seulement</td><td class="pf"><b>Français ou anglais</b>, page et écran</td></tr>
+    <tr><td>Réglages</td><td>Six pages, un bouton « Save » par bloc</td><td class="pf">Une page à onglets ; effet immédiat, luminosité essayée en direct</td></tr>
+    <tr><td>Ordre des écrans</td><td>Une boucle de thèmes, un seul intervalle</td><td class="pf"><b>Ordre libre</b> de 8 étapes, une durée par écran</td></tr>
+    <tr><td>Météo</td><td>OpenWeatherMap (code de ville, clé API facultative), sur l'horloge météo</td><td class="pf"><b>Open-Meteo, sans clé</b>, ville cherchée par son nom ; 3 pages météo aux icônes animées ; <b>alerte pluie</b></td></tr>
+    <tr><td>Bourse</td><td>Code et cours dans la devise du marché</td><td class="pf"><b>Nom de la société</b>, cours <b>converti dans votre devise</b>, courbe avec la clôture de la veille, période de 1 jour à 1 an, recherche du code</td></tr>
+    <tr><td>Horloges</td><td>Tetris, Morphing, horloge météo</td><td class="pf">Classique, <b>blocs qui tombent</b>, morphing, horloge météo, ou en alternance ; <b>secondes</b> en option</td></tr>
+    <tr><td>Fuseau horaire</td><td>Décalage UTC, heure d'été à cocher</td><td class="pf"><b>60 fuseaux par ville</b>, heure d'été automatique</td></tr>
+    <tr><td>Écrans en plus</td><td>—</td><td class="pf"><b>Messages défilants</b> (6, programmables), <b>comptes à rebours</b> (8), <b>éphéméride</b>, <b>notifications</b> par adresse web</td></tr>
+    <tr><td>Images</td><td>Envoi avec recadrage</td><td class="pf">Envoi avec recadrage, plus un <b>gestionnaire</b> : vignettes, afficher, supprimer, contrôle des GIF</td></tr>
+    <tr><td>Mises à jour</td><td>Envoi du fichier</td><td class="pf"><b>Mises à jour sûres</b> : retour seul à la version précédente, relance automatique, page <code>/secours</code></td></tr>
+    <tr><td>Code source</td><td>Fermé</td><td class="pf"><b>Libre</b> (MIT)</td></tr>
+    </tbody></table></div>
+  <div class="tableau" data-l="en"><table>
+    <thead><tr><th></th><th>GeekMagic firmware</th><th>pixel-fr</th></tr></thead>
+    <tbody>
+    <tr><td>Language</td><td>English only</td><td class="pf"><b>English or French</b>, page and display</td></tr>
+    <tr><td>Settings</td><td>Six pages, a “Save” button per block</td><td class="pf">One page with tabs; changes apply at once, brightness previewed live</td></tr>
+    <tr><td>Screen order</td><td>A loop of themes, one interval for all</td><td class="pf"><b>Free order</b> of 8 steps, a duration per screen</td></tr>
+    <tr><td>Weather</td><td>OpenWeatherMap (city code, optional API key), on the weather clock</td><td class="pf"><b>Open-Meteo, no key</b>, search the city by name; 3 weather pages with animated icons; <b>rain alert</b></td></tr>
+    <tr><td>Stocks</td><td>Symbol and price in the market's currency</td><td class="pf"><b>Company name</b>, price <b>converted to your currency</b>, curve with previous close, period from 1 day to 1 year, symbol search</td></tr>
+    <tr><td>Clocks</td><td>Tetris, Morphing, Weather clock</td><td class="pf">Classic, <b>falling blocks</b>, morphing, weather clock, or alternating; optional <b>seconds</b></td></tr>
+    <tr><td>Time zone</td><td>UTC offset, manual daylight saving</td><td class="pf"><b>60 zones by city</b>, automatic daylight saving</td></tr>
+    <tr><td>Extra screens</td><td>—</td><td class="pf"><b>Scrolling messages</b> (6, scheduled), <b>countdowns</b> (8), <b>almanac</b>, <b>notifications</b> by web address</td></tr>
+    <tr><td>Images</td><td>Upload with cropping</td><td class="pf">Upload with cropping, plus a <b>manager</b>: thumbnails, show, delete, GIF checks</td></tr>
+    <tr><td>Updates</td><td>File upload</td><td class="pf"><b>Safe updates</b>: automatic return to the previous version, automatic retry, <code>/secours</code> page</td></tr>
+    <tr><td>Source code</td><td>Closed</td><td class="pf"><b>Open source</b> (MIT)</td></tr>
+    </tbody></table></div>
+  <p class="note" data-l="fr">Absent de pixel-fr : le choix du format de la date et le délai avant connexion au WiFi (pixel-fr réessaie de lui-même).</p>
+  <p class="note" data-l="en">Not in pixel-fr: choosing the date format and the WiFi start-up delay (pixel-fr retries by itself instead).</p>
+</section>
+
+<section id="installer">
+  <h2><span data-l="fr">Installer</span><span data-l="en">Install</span></h2>
+  <p class="intro" data-l="fr">Sans câble, depuis la page web de l'écran. Réglages et images sont conservés à chaque mise à jour.</p>
+  <p class="intro" data-l="en">No cable, from the display's own web page. Settings and images are kept on every update.</p>
+  <ol class="etapes">
+    <li data-l="fr"><b>Téléchargez</b> <code>pixel-fr-&lt;version&gt;.bin</code> dans les <a href="https://github.com/Seb14-Mod/pixel-fr/releases/latest">Releases</a>.</li>
+    <li data-l="en"><b>Download</b> <code>pixel-fr-&lt;version&gt;.bin</code> from the <a href="https://github.com/Seb14-Mod/pixel-fr/releases/latest">Releases</a>.</li>
+    <li data-l="fr">Page de l'écran (firmware GeekMagic) : <b>System → Firmware update</b>, envoyez le fichier.</li>
+    <li data-l="en">On the display's page (GeekMagic firmware): <b>System → Firmware update</b>, upload the file.</li>
+    <li data-l="fr">L'écran redémarre et <b>reprend votre WiFi</b>. Sinon il affiche un réseau <code>Pixel-XXXX</code> et un code pour le configurer.</li>
+    <li data-l="en">The display restarts and <b>keeps your WiFi</b>. If not, it shows a <code>Pixel-XXXX</code> network and a code to set it up.</li>
+  </ol>
+  <p class="note" data-l="fr">Projet personnel, en bêta. Une question, un souci, une idée ? Ouvrez une demande dans les <a href="https://github.com/Seb14-Mod/pixel-fr/issues">Issues</a> : j'aiderai avec plaisir. Retour au firmware GeekMagic possible à tout moment par la page <code>/secours</code>. Détails dans le <a href="https://github.com/Seb14-Mod/pixel-fr#readme">mode d'emploi</a>.</p>
+  <p class="note" data-l="en">Personal project, in beta. A question, a problem, an idea? Open a request in the <a href="https://github.com/Seb14-Mod/pixel-fr/issues">Issues</a>: I will be glad to help. You can go back to the GeekMagic firmware at any time from the <code>/secours</code> page. Details in the <a href="https://github.com/Seb14-Mod/pixel-fr#readme">user guide</a>.</p>
+</section>
+
+<footer>
+  <p data-l="fr">pixel-fr par <a href="https://github.com/Seb14-Mod">Seb14-Mod</a> · licence MIT · projet non officiel, sans lien avec GeekMagic. Météo : <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). Cours : Yahoo Finance (accès non officiel). Image de fond des captures : <i>La Nuit étoilée</i>, Vincent van Gogh (domaine public).</p>
+  <p data-l="en">pixel-fr by <a href="https://github.com/Seb14-Mod">Seb14-Mod</a> · MIT licence · unofficial project, not affiliated with GeekMagic. Weather: <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). Prices: Yahoo Finance (unofficial access). Background image in the captures: <i>The Starry Night</i>, Vincent van Gogh (public domain).</p>
+</footer>
+
+</div>
+<script>
+(function () {
+  var page = 'ecrans';
+  function langue(l) {
+    document.body.dataset.langue = l;
+    document.documentElement.lang = l;
+    document.title = l === 'fr' ? 'pixel-fr — firmware libre pour le GeekMagic Pixel Display 64×32' : 'pixel-fr — free firmware for the GeekMagic Pixel Display 64×32';
+    document.querySelectorAll('[data-choix]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.choix === l); });
+    document.querySelectorAll('img[data-img]').forEach(function (i) { i.src = 'images/' + l + '-' + i.dataset.img; });
+    document.getElementById('capturePage').src = 'images/page-' + l + '-' + page + '.png';
+    try { localStorage.setItem('pixelfr-langue', l); } catch (e) {}
+  }
+  document.querySelectorAll('[data-choix]').forEach(function (b) { b.onclick = function () { langue(b.dataset.choix); }; });
+  document.querySelectorAll('[data-page]').forEach(function (b) {
+    b.onclick = function () {
+      page = b.dataset.page;
+      document.querySelectorAll('[data-page]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      document.getElementById('capturePage').src = 'images/page-' + document.body.dataset.langue + '-' + page + '.png';
+    };
+  });
+  var choisie = null;
+  try { choisie = localStorage.getItem('pixelfr-langue'); } catch (e) {}
+  langue(choisie || (/^fr/i.test(navigator.language || '') ? 'fr' : 'en'));
+})();
+</script>
+</body>
+</html>

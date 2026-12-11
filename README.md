@@ -8,8 +8,19 @@ web settings page in **English or French**.
 > to name the compatible hardware. **Beta:** tested on a single unit so far
 > (in daily use since November 2026).
 >
-> **Personal project, shared as is**: issues and suggestions are welcome, but
-> there is no guaranteed support or reply time.
+> **Personal project**: questions and suggestions are welcome. I will be glad to
+> help and I will answer your requests ([Issues](../../issues)).
+
+<p align="center"><img src="docs/images/en-horloge-blocs.gif" width="512" alt="Falling blocks clock with seconds, on the 64×32 LED display"></p>
+<p align="center"><b><a href="https://seb14-mod.github.io/pixel-fr/">Illustrated presentation</a></b> · <a href="#screenshots">Screenshots</a> · <a href="#whats-different-from-the-geekmagic-firmware">Differences with the GeekMagic firmware</a> · <a href="../../releases/latest">Download</a></p>
+
+## Why this project
+
+At first, I only wanted to **translate** the GeekMagic firmware into French.
+Along the way, the ideas kept coming, and it became **a whole new firmware**,
+written from scratch, with plenty of new options and ways to make the display
+your own: new screens, free screen order, colours, messages, countdowns, safe
+updates… and, of course, French and English.
 
 ## Features
 
@@ -31,6 +42,47 @@ web settings page in **English or French**.
 - **Safe updates**: a new firmware only “validates” itself once it works
   (WiFi + display, up to 3 minutes). If it crashes or fails, the display goes
   back to the previous firmware on its own. Your images are never erased.
+
+## Screenshots
+
+Exact captures of the display, drawn as LEDs.
+
+<table>
+<tr><td><img src="docs/images/en-horloge-morphing.gif" width="384" alt="Morphing clock"><br><sub>Morphing clock</sub></td>
+<td><img src="docs/images/en-horloge-meteo.png" width="384" alt="Weather clock"><br><sub>Weather clock</sub></td></tr>
+<tr><td><img src="docs/images/en-meteo-anime.gif" width="384" alt="Weather now"><br><sub>Weather now, animated icon</sub></td>
+<td><img src="docs/images/en-meteo-3.png" width="384" alt="3-day forecast"><br><sub>3-day forecast</sub></td></tr>
+<tr><td><img src="docs/images/en-bourse-3.png" width="384" alt="Stock with day curve"><br><sub>Stock: name, price in your currency, day curve</sub></td>
+<td><img src="docs/images/en-bourse2.png" width="384" alt="Stock over a background image"><br><sub>Stocks over a background image</sub></td></tr>
+<tr><td><img src="docs/images/en-message.gif" width="384" alt="Scrolling message"><br><sub>Scrolling message with live info</sub></td>
+<td><img src="docs/images/en-compte-2.png" width="384" alt="Countdown over a background image"><br><sub>Countdown over a background image</sub></td></tr>
+<tr><td><img src="docs/images/en-ephemeride-1.png" width="384" alt="Almanac"><br><sub>Almanac: date, week, day of the year (then sun and moon)</sub></td>
+<td><img src="docs/images/en-pluie.png" width="384" alt="Rain alert"><br><sub>Rain alert within the hour</sub></td></tr>
+</table>
+
+Background image: *The Starry Night*, Vincent van Gogh (public domain).
+
+<p align="center"><img src="docs/images/page-en-ecrans.png" width="640" alt="Settings page, Screens tab"><br><sub>The settings page (Screens tab)</sub></p>
+
+## What's different from the GeekMagic firmware
+
+Compared with GeekMagic's own firmware (version 1.0.19):
+
+| | GeekMagic firmware | pixel-fr |
+|---|---|---|
+| Language | English only | **French or English**, page and display |
+| Settings | Six pages, a “Save” button per block | One page with tabs; changes apply at once, brightness previewed live |
+| Screen order | A loop of themes, one interval for all | **Free order** of up to 8 steps, a duration per screen |
+| Weather | OpenWeatherMap (city code, optional API key), shown on the weather clock | **Open-Meteo, no key**: search the city by name; 3 weather pages (now, details, 3 days) with animated icons; **rain alert** within the hour |
+| Stocks | Symbol and price in the market's currency | **Company name**, price **converted to your currency**, day curve with previous close, period from 1 day to 1 year, currency pairs to 2 decimals, symbol search on the page |
+| Clocks | Tetris, Morphing, Weather clock | Classic, **Falling blocks** (written from scratch), Morphing, Weather clock, or alternate; **seconds** optional |
+| Time zone | UTC offset, manual daylight saving switch | **60 zones by city**, daylight saving automatic |
+| Extra screens | — | **Scrolling messages** (6, by day, time and date), **countdowns** (8), **almanac** (French name day, sun, moon), **notifications** by web address |
+| Updates | Upload only | **Safe updates**: automatic return to the previous version if the new one fails, automatic retry, fallback page `/secours` |
+| First setup | WiFi setup portal | Reuses the WiFi already set by GeekMagic; otherwise a setup network with a code shown on the display |
+| Source code | Closed | **Open source** (MIT) |
+
+Not in pixel-fr: choosing the date format (fixed: “Fri 11 Dec”) and the WiFi start-up delay (pixel-fr retries by itself instead).
 
 ## Installing (no cable needed)
 
@@ -116,8 +168,14 @@ MIT, see [LICENSE](LICENSE). Third-party components and data: [THIRD-PARTY-NOTIC
 **Firmware alternatif pour l'écran GeekMagic Pixel Display 64×32**, avec une page de
 réglages en **français ou en anglais**. Projet non officiel, sans lien avec GeekMagic.
 **Bêta** : essayé sur un seul écran pour l'instant (utilisé tous les jours depuis
-novembre 2026). **Projet personnel, partagé tel quel** : questions et suggestions
-bienvenues, mais sans assistance ni délai de réponse garantis.
+novembre 2026). **Projet personnel** : questions et suggestions bienvenues, j'aiderai
+avec plaisir et je répondrai à vos demandes ([Issues](../../issues)).
+
+**Pourquoi ce projet** : au départ, je voulais seulement **traduire** le firmware
+GeekMagic en français. Au fil des idées, c'est devenu **un nouveau firmware**, écrit
+de zéro, avec plein de nouvelles options et de personnalisations : nouveaux écrans,
+ordre libre, couleurs, messages, comptes à rebours, mises à jour sûres… et bien sûr
+le français et l'anglais.
 
 **Ce qu'il fait** :
 - **horloges** : classique, blocs qui tombent, morphing, horloge météo ; **secondes** en
@@ -133,6 +191,47 @@ bienvenues, mais sans assistance ni délai de réponse garantis.
 - **comptes à rebours** (8) : couleurs du nom et du décompte, vitesse des effets, image
   de fond au choix ;
 - éphéméride (fête du jour, soleil, lune), notifications, mode nuit, 60 fuseaux horaires.
+
+**[Présentation illustrée](https://seb14-mod.github.io/pixel-fr/)** (en français et en anglais).
+
+### Captures d'écran
+
+Captures exactes de l'écran, dessinées en LED.
+
+<table>
+<tr><td><img src="docs/images/fr-horloge-blocs.gif" width="384" alt="Horloge à blocs qui tombent"><br><sub>Horloge à blocs, secondes comprises</sub></td>
+<td><img src="docs/images/fr-horloge-meteo.png" width="384" alt="Horloge météo"><br><sub>Horloge météo</sub></td></tr>
+<tr><td><img src="docs/images/fr-meteo-anime.gif" width="384" alt="Météo du moment"><br><sub>Météo du moment, icône animée</sub></td>
+<td><img src="docs/images/fr-meteo-3.png" width="384" alt="Prévisions sur 3 jours"><br><sub>Prévisions sur 3 jours</sub></td></tr>
+<tr><td><img src="docs/images/fr-bourse-3.png" width="384" alt="Action et courbe du jour"><br><sub>Bourse : nom, cours dans votre devise, courbe du jour</sub></td>
+<td><img src="docs/images/fr-message.gif" width="384" alt="Message défilant"><br><sub>Message défilant avec infos du moment</sub></td></tr>
+<tr><td><img src="docs/images/fr-compte-2.png" width="384" alt="Compte à rebours sur image de fond"><br><sub>Compte à rebours sur image de fond</sub></td>
+<td><img src="docs/images/fr-ephemeride-1.png" width="384" alt="Éphéméride : fête du jour"><br><sub>Éphéméride : fête du jour</sub></td></tr>
+</table>
+
+Image de fond : *La Nuit étoilée*, Vincent van Gogh (domaine public).
+
+<p align="center"><img src="docs/images/page-fr-ecrans.png" width="640" alt="Page de réglages, onglet Écrans"><br><sub>La page de réglages (onglet Écrans)</sub></p>
+
+### Différences avec le firmware GeekMagic
+
+Par rapport au firmware d'origine de GeekMagic (version 1.0.19) :
+
+| | Firmware GeekMagic | pixel-fr |
+|---|---|---|
+| Langue | Anglais seulement | **Français ou anglais**, page et écran |
+| Réglages | Six pages, un bouton « Save » par bloc | Une page à onglets ; effet immédiat, luminosité essayée en direct |
+| Ordre des écrans | Une boucle de thèmes, un seul intervalle | **Ordre libre** de 8 étapes au plus, une durée par écran |
+| Météo | OpenWeatherMap (code de ville, clé API facultative), sur l'horloge météo | **Open-Meteo, sans clé** : ville cherchée par son nom ; 3 pages météo (maintenant, détails, 3 jours) aux icônes animées ; **alerte pluie** dans l'heure |
+| Bourse | Code et cours dans la devise du marché | **Nom de la société**, cours **converti dans votre devise**, courbe du jour avec la clôture de la veille, période de 1 jour à 1 an, paires de devises à 2 décimales, recherche du code sur la page |
+| Horloges | Tetris, Morphing, horloge météo | Classique, **blocs qui tombent** (écrite de zéro), morphing, horloge météo, ou en alternance ; **secondes** en option |
+| Fuseau horaire | Décalage UTC, heure d'été à cocher | **60 fuseaux par ville**, heure d'été automatique |
+| Écrans en plus | — | **Messages défilants** (6, selon jours, heures et dates), **comptes à rebours** (8), **éphéméride** (fête du jour, soleil, lune), **notifications** par adresse web |
+| Mises à jour | Envoi du fichier | **Mises à jour sûres** : retour seul à la version précédente si la nouvelle échoue, relance automatique, page de secours `/secours` |
+| Première installation | Portail de configuration WiFi | Reprend le WiFi déjà réglé par GeekMagic ; sinon réseau de configuration avec un code affiché sur l'écran |
+| Code source | Fermé | **Libre** (MIT) |
+
+Absent de pixel-fr : le choix du format de la date (fixe : « Ven 11 déc ») et le délai avant connexion au WiFi (pixel-fr réessaie de lui-même).
 
 ### Installation (sans câble)
 
