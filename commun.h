@@ -16,7 +16,7 @@ enum TypeEcran { ECRAN_HORLOGE, ECRAN_METEO, ECRAN_BOURSE, ECRAN_IMAGES, ECRAN_M
 
 #include "config.h"
 
-static const char *const VERSION_FIRMWARE = "pixel-fr 1.22";
+static const char *const VERSION_FIRMWARE = "pixel-fr 1.23";
 
 // Langue de l'écran (v1.10) : 0 = français, 1 = anglais (réglage « langue »,
 // recopié ici par appliquerReglages / chargerReglages). T("…", "…") choisit le texte.
@@ -68,6 +68,28 @@ TaskHandle_t tacheReseauPoignee = nullptr;
 // en cours reste un peu plus longtemps (sequence.h).
 volatile bool decodeurOccupe = false;     // images.h
 volatile bool connexionsEnCours = false;  // donnees.h
+// v1.23 : une mise à jour ATTEND le décodeur. Un GIF de fond (Bourse II,
+// compte à rebours) le garde tout l'écran (10 actions × 10 s = 100 s, plus
+// l'écran Images juste après) : au-delà de 90 s, la mise à jour partait quand
+// même et la connexion échouait (« SSL - Memory allocation failed », 83 sur
+// 3950 en 12 h le 16/12/2026). Correctifs : le fond de la Bourse II est FIXE
+// (première image d'un GIF, décodeur rendu aussitôt) ; celui d'un compte à
+// rebours se fige sur son image en cours le temps des connexions, puis repart.
+// Puis (18/12) : une image ne s'ouvre JAMAIS pendant une mise à jour (avant :
+// l'écran Images s'ouvrait après 20 s d'attente → rafales d'échecs), et le
+// décodeur passe d'un cœur à l'autre sous verrou (verrouRelais, course entre
+// les deux cœurs) : voir images.h, ouvrirImage, et le compteur images_repoussees.
+// Écran Images sauté → rattrapé en fin de tour (sequence.h).
+// La 1.23 ajoute aussi 6 animations des cours, combinables (ecrans.h), qui ne
+// réservent aucune mémoire : la page est seulement redessinée plus souvent.
+volatile bool connexionDemandee = false;   // donnees.h
+volatile uint32_t demandeMillis = 0;       // donnees.h : début de cette demande
+// v1.23 (19/12) : verrou entre les deux cœurs pour passer le décodeur de la
+// séquence (cœur 1) aux connexions (cœur 0) sans qu'ils se croisent.
+portMUX_TYPE verrouRelais = portMUX_INITIALIZER_UNLOCKED;
+volatile uint32_t finConnexionsMillis = 0;  // donnees.h : dernière fin de mise à jour
+uint32_t nbFondsFiges = 0;                  // diagnostic (/etat.json)
+uint32_t nbImagesRepoussees = 0;            // v1.23 : ouvertures repoussées par une mise à jour (/etat.json)
 // v1.18 : relances automatiques d'une mise à jour qui n'avait pas démarré
 // (compteur NVS lu au démarrage, avant sa remise à zéro ; voir pixel-fr.ino)
 int relancesVues = 0;

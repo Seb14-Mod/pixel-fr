@@ -141,6 +141,7 @@ String requeteHttps(const String &url, SessionHttps *session = nullptr) {
   bool pris = verrouReseau && xSemaphoreTake(verrouReseau, pdMS_TO_TICKS(20000)) == pdTRUE;
   struct Rendre { bool p; ~Rendre() { if (p) xSemaphoreGive(verrouReseau); } } rendre{pris};
   HTTPClient &http = session->http;
+  mesurerMarge();  // v1.23 (memoire.h)
   if (!http.begin(session->client, url)) return "";
   int code = http.GET();
   // Le corps est toujours lu, même en cas d'erreur (404…) : la connexion
@@ -479,11 +480,28 @@ int majBourse() {
 // ouverte (90 s au plus : écrans Images et Bourse II à la suite ≈ 64 s), puis
 // le signale à la séquence des écrans, qui n'ouvre pas de nouvelle image
 // pendant ce temps (voir commun.h).
+// v1.23 : la demande (connexionDemandee) fait figer un GIF de fond par la
+// séquence, qui rend alors le décodeur en un tour de boucle (sequence.h).
+// v1.23 (19/12) : « décodeur libre → connexions en cours » d'un seul tenant,
+// sous verrouRelais (images.h, ouvrirImage fait l'inverse sous le même verrou).
 void commencerConnexions() {
-  for (uint32_t debut = millis(); decodeurOccupe && millis() - debut < 90000;) vTaskDelay(pdMS_TO_TICKS(250));
-  connexionsEnCours = true;
+  demandeMillis = millis();
+  connexionDemandee = true;
+  for (uint32_t debut = millis();;) {
+    bool libre;
+    portENTER_CRITICAL(&verrouRelais);
+    libre = !decodeurOccupe || millis() - debut >= 90000;
+    if (libre) connexionsEnCours = true;
+    portEXIT_CRITICAL(&verrouRelais);
+    if (libre) break;
+    vTaskDelay(pdMS_TO_TICKS(250));
+  }
+  connexionDemandee = false;
 }
-void finirConnexions() { connexionsEnCours = false; }
+void finirConnexions() {
+  finConnexionsMillis = millis();
+  connexionsEnCours = false;
+}
 
 void tacheReseau(void *) {
   installerEnregistreurPlantage();  // v1.22 : table du cœur 0 (plantage.h)

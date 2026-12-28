@@ -42,21 +42,64 @@ void dessinerHorlogeSelonStyle() {
 // Éphéméride (v1.7) : redessinée toutes les 50 ms (textes qui défilent).
 uint32_t dernierDessinEphemeride = 0;
 
-// Bourse II (v1.9) : cours de la page en cours, réécrits à chaque image du GIF de fond.
-Actif actifAffiche;
+// Bourse II (v1.9) : cours de la page en cours, écrits sur l'image de fond.
+// v1.23 : aussi pour la Bourse, et la page d'avant du même écran (glissement).
+Actif actifAffiche, actifPrecedent;
+bool avecPrecedent = false;
+uint32_t dernierDessinBourse = 0;
+int dernierePhaseFleche = 0;
+
+// Page de bourse affichée, à l'instant t de son animation (ecrans.h) ;
+// afficher = false : seulement sur la toile (capture d'un instant précis).
+void dessinerBourseAffichee(uint32_t t, bool afficher = true) {
+  bool bourse2 = typeAffiche == ECRAN_BOURSE2;
+  composerBourse(actifAffiche, avecPrecedent ? &actifPrecedent : nullptr, t, bourse2, bourse2 ? fondImage : nullptr);
+  if (afficher) afficherToile();
+}
+
+// Redessine la page pendant son animation : toutes les 40 ms pendant l'arrivée
+// et l'éclat, sinon seulement quand la flèche change de position.
+void animerBourse() {
+  int bits = reglages.animationsBourse;
+  if (!bits || millis() - dernierDessinBourse < 40) return;
+  uint32_t t = millis() - debutPage;
+  int phase = (bits & ANIM_FLECHE) ? (t / demiBattementFleche()) % 2 : 0;
+  bool bouge = arriveeEnCours(t) || eclatEnCours(t) || eclatEnCours(t - 80) || phase != dernierePhaseFleche;
+  if (!bouge) return;
+  dernierePhaseFleche = phase;
+  dernierDessinBourse = millis();
+  dessinerBourseAffichee(t);
+}
 
 // Image de fond (Bourse II, et comptes à rebours depuis la v1.14), décodée dans
 // fondImage (un seul tampon de 64x32, pris sur le tas à l'ouverture depuis la
 // v1.18 : les deux écrans ne s'affichent jamais ensemble). Déjà ouverte : le
 // GIF continue sans recommencer. false = fond noir (aussi si la mémoire manque).
+// v1.23 : fixe (Bourse II) = un GIF n'y montre que sa première image, le
+// décodeur est rendu aussitôt (décision du 16/12/2026 : la mémoire ne
+// permet pas d'animer le fond ET de charger les cours).
 bool fondCompte = false;  // le compte affiché a une image de fond lisible
-bool preparerFond(const char *nom) {
+bool preparerFond(const char *nom, bool fixe = false) {
   if (!nom[0]) { arreterImage(); return false; }
   String chemin = String("/image/") + nom;
-  if (imageAffichee == chemin && fondImage) return true;
+  if (imageAffichee == chemin && (fondImage || fondFige)) return true;
+  // v1.23 : pas d'ouverture pendant une mise à jour (le décodeur et le tampon
+  // de fond lui prendraient 28 Ko) : fond noir pour l'instant, l'image s'ouvre
+  // 3 s après la fin des connexions (gererSequence).
+  if (connexionsEnCours || connexionDemandee) {
+    arreterImage();
+    imageAffichee = chemin;
+    fondFige = true;
+    return true;
+  }
   // illisible, supprimée, ou mémoire momentanément insuffisante (v1.18) : fond noir
-  if (!systemeFichiersOk || !ouvrirImage(chemin, true)) { arreterImage(); return false; }
-  avancerGif();  // première image d'un GIF
+  if (!systemeFichiersOk) { arreterImage(); return false; }
+  if (!ouvrirImage(chemin, true, fixe)) {
+    if (imageRepoussee) return true;  // mise à jour commencée entre-temps : fond noir, ouvert après
+    arreterImage();
+    return false;
+  }
+  avancerGif();  // première image d'un GIF animé (déjà décodée si fixe)
   return true;
 }
 
@@ -287,10 +330,15 @@ void commencerMessage(int i) {
   dessinerMessage(messageAffiche, LARGEUR, couleurMessage, millis());
 }
 
+// v1.23 : écran Images sauté pour une mise à jour (images.h, ouvrirImage) →
+// rattrapé en fin de tour, avant de recommencer l'ordre (ecranSuivant).
+bool imagesEnRetard = false;    // sauté, pas encore rattrapé
+bool rattrapageImages = false;  // l'écran Images affiché est le rattrapage (hors ordre)
+
 // Démarre la page « sousPage » de l'écran courant ; false s'il n'y en a pas.
 bool demarrerPage() {
   if (positionOrdre >= reglages.nbOrdre) positionOrdre = 0;
-  int type = reglages.ordre[positionOrdre];
+  int type = rattrapageImages ? ECRAN_IMAGES : reglages.ordre[positionOrdre];
   // L'écran Images, la Bourse II et les comptes à rebours (v1.14) gardent leur
   // image ouverte d'une page à l'autre (le GIF de fond continue sans recommencer).
   if (type != ECRAN_IMAGES && type != ECRAN_BOURSE2 && type != ECRAN_COMPTE) arreterImage();
@@ -315,21 +363,23 @@ bool demarrerPage() {
       break;
     }
 
-    case ECRAN_BOURSE: {
-      Actif a;
-      while (sousPage < reglages.nbActions && !copierActif(sousPage, a)) sousPage++;
-      if (sousPage >= reglages.nbActions) return false;
-      dureePage = reglages.dureePageBourse * 1000UL;
-      dessinerActif(a);
-      break;
-    }
-
-    case ECRAN_BOURSE2: {  // v1.9 : une page par action, sur l'image de fond
+    case ECRAN_BOURSE:
+    case ECRAN_BOURSE2: {  // une page par action ; Bourse II (v1.9) : sur l'image de fond
+      // v1.23 : page suivante du même écran → l'action affichée sera poussée (glissement)
+      bool suite = typeAffiche == type;
+      if (suite) actifPrecedent = actifAffiche;
       while (sousPage < reglages.nbActions && !copierActif(sousPage, actifAffiche)) sousPage++;
-      if (sousPage >= reglages.nbActions) { arreterImage(); return false; }
-      bool avecFond = preparerFond(reglages.fondBourse);  // sinon fond noir
+      if (sousPage >= reglages.nbActions) {
+        if (type == ECRAN_BOURSE2) arreterImage();
+        return false;
+      }
+      avecPrecedent = suite;
+      if (type == ECRAN_BOURSE2) preparerFond(reglages.fondBourse, true);  // fond fixe (v1.23), sinon noir
       dureePage = reglages.dureePageBourse * 1000UL;
-      dessinerActifSurImage(actifAffiche, avecFond ? fondImage : nullptr);
+      typeAffiche = type;  // (pour dessinerBourseAffichee ; aussi fait plus bas)
+      dernierDessinBourse = millis();
+      dernierePhaseFleche = 0;
+      dessinerBourseAffichee(0);
       break;
     }
 
@@ -339,10 +389,17 @@ bool demarrerPage() {
       for (int essai = 0; essai < nbImages && !ouverte; essai++) {
         uint32_t refusees = nbEchecsMemoireImage;
         ouverte = ouvrirImage(images[prochaineImage % nbImages]);
-        if (!ouverte && nbEchecsMemoireImage != refusees) break;  // v1.18 : mémoire manquante, inutile d'essayer les autres
+        if (!ouverte && (nbEchecsMemoireImage != refusees || imageRepoussee)) break;  // v1.18 : mémoire manquante, inutile d'essayer les autres ; v1.23 : mise à jour en cours, écran sauté
         prochaineImage++;
       }
-      if (!ouverte) return false;
+      if (!ouverte) {
+        if (imageRepoussee) {
+          arreterImage();
+          if (sousPage == 0) imagesEnRetard = true;  // rien montré : à rattraper en fin de tour
+        }
+        return false;
+      }
+      if (sousPage == 0) imagesEnRetard = false;
       dureePage = reglages.dureeImage * 1000UL;
       break;
     }
@@ -387,6 +444,13 @@ bool demarrerPage() {
 // notification en attente ou une alerte pluie passe avant.
 void ecranSuivant() {
   if (commencerNotification() || commencerAlertePluie()) return;
+  if (rattrapageImages) rattrapageImages = false;  // rattrapage fini : l'ordre reprend au début
+  else if (imagesEnRetard && positionOrdre == reglages.nbOrdre - 1 && !connexionsEnCours) {
+    rattrapageImages = true;  // fin de tour : l'écran Images sauté plus tôt
+    sousPage = 0;
+    if (demarrerPage()) return;
+    rattrapageImages = false;
+  }
   for (int i = 0; i < reglages.nbOrdre; i++) {
     positionOrdre = (positionOrdre + 1) % reglages.nbOrdre;
     if (positionOrdre == 0) cyclesTermines++;
@@ -410,6 +474,7 @@ void pageSuivante() {
 void commencerSequence() {
   positionOrdre = 0;
   sousPage = 0;
+  rattrapageImages = imagesEnRetard = false;
   if (commencerNotification()) return;
   if (!demarrerPage()) ecranSuivant();
 }
@@ -429,6 +494,7 @@ void notificationRecue() {
 // Bouton « Montrer sur l'écran » de la page web (v1.6) : saute à la première
 // étape de ce type dans l'ordre des écrans. false s'il n'y en a pas.
 bool afficherEcran(int type) {
+  rattrapageImages = false;  // v1.23 : demande de la page, hors rattrapage
   for (int i = 0; i < reglages.nbOrdre; i++) {
     if (reglages.ordre[i] != type) continue;
     positionOrdre = i;
@@ -443,7 +509,8 @@ bool afficherEcran(int type) {
 // Bouton « Afficher » d'une image (v1.6) : l'image tout de suite, pendant la
 // durée d'une image, puis l'ordre des écrans reprend où il en était.
 bool afficherImageMaintenant(const String &chemin) {
-  if (!ouvrirImage(chemin)) { ecranSuivant(); return false; }
+  rattrapageImages = false;  // v1.23 : demande de la page, hors rattrapage
+  if (!ouvrirImage(chemin, false, false, true)) { ecranSuivant(); return false; }  // demandée : même pendant une mise à jour
   typeAffiche = ECRAN_IMAGES;
   sousPage = 1000;  // la page suivante n'existera pas : retour à l'ordre normal
   dureePage = (reglages.dureeImage < 10 ? 10 : reglages.dureeImage) * 1000UL;
@@ -469,6 +536,8 @@ bool dernierePage() {
 bool suiteOuvreImage() {
   if (!dernierePage()) return typeAffiche == ECRAN_IMAGES;  // chaque page de l'écran Images ouvre une image
   if (reglages.nbOrdre == 0) return false;
+  // v1.23 : fin de tour avec un écran Images à rattraper (ecranSuivant)
+  if (imagesEnRetard && !rattrapageImages && positionOrdre == reglages.nbOrdre - 1 && nbImages > 0) return true;
   int suivant = reglages.ordre[(positionOrdre + 1) % reglages.nbOrdre];
   if (suivant == ECRAN_IMAGES) return nbImages > 0;
   if (suivant == ECRAN_BOURSE2) return reglages.fondBourse[0] != 0;
@@ -492,6 +561,7 @@ bool attendreConnexions() {
 // Bouton « Montrer » d'un message de la page (v1.17) : ce message tout de
 // suite, même hors de ses horaires, puis l'ordre des écrans reprend.
 bool afficherMessageNumero(int i) {
+  rattrapageImages = false;  // v1.23 : demande de la page, hors rattrapage
   if (i < 0 || i >= reglages.nbMessages) return false;
   arreterImage();
   commencerMessage(i);
@@ -513,10 +583,28 @@ void gererSequence() {
     commencerSequence();
     return;
   }
+  // v1.23 : une mise à jour attend le décodeur (commun.h) → le GIF de fond d'un
+  // compte à rebours se fige sur son image en cours ; il repart (du début) 3 s
+  // après la fin des connexions (la météo et les cours se suivent parfois : pas
+  // de va-et-vient). Bourse II : fond fixe, ouvert là s'il a fallu l'attendre.
+  if (typeAffiche == ECRAN_BOURSE2 || typeAffiche == ECRAN_COMPTE) {
+    if (connexionDemandee || connexionsEnCours) figerFondGif();
+    else if (fondFige && !connexionsEnCours && millis() - finConnexionsMillis > 3000) {
+      String chemin = imageAffichee;  // (ouvrirImage efface imageAffichee)
+      bool bourse = typeAffiche == ECRAN_BOURSE2;
+      // mémoire insuffisante : fond noir, nouvel essai à la page suivante
+      if (ouvrirImage(chemin, true, bourse) && bourse) dessinerBourseAffichee(millis() - debutPage);
+    }
+  }
   if (typeAffiche == ECRAN_IMAGES) {
+    if (connexionDemandee && millis() - demandeMillis > ATTENTE_MAX_IMAGE_MS) figerImage();
+    else if (imageFigee && !connexionsEnCours && !connexionDemandee && millis() - finConnexionsMillis > 3000) {
+      String chemin = imageAffichee;  // (ouvrirImage efface imageAffichee)
+      if (!ouvrirImage(chemin) && imageRepoussee) imageFigee = true;  // connexion commencée entre-temps : plus tard
+    }
     avancerImage();
-  } else if (typeAffiche == ECRAN_BOURSE2) {
-    if (avancerGif()) dessinerActifSurImage(actifAffiche, fondImage);  // GIF de fond animé (nullptr si fermé sur erreur)
+  } else if (typeAffiche == ECRAN_BOURSE || typeAffiche == ECRAN_BOURSE2) {
+    animerBourse();  // v1.23
   } else if (typeAffiche == ECRAN_METEO) {
     // pages 0 (maintenant) et 2 (prévisions) : icônes animées
     if (sousPage != 1 && millis() - dernierDessinMeteo >= PERIODE_ANIMATION_MS) {

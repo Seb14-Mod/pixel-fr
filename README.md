@@ -48,8 +48,9 @@ updates… and, of course, French and English.
 - **Weather** (Open-Meteo): now (large animated icon), details, 3-day forecast, rain alert.
 - **Stocks** (Yahoo Finance): up to 10 symbols (shares, indices, currencies, gold…),
   day/5-day/1-month/6-month/1-year chart, shown in your currency (EUR, USD, GBP, CHF,
-  CAD, AUD, JPY); currency pairs with 2 decimals; a second layout over a GIF background.
-  A **“Search on Yahoo Finance”** box on the page helps you find a symbol.
+  CAD, AUD, JPY); currency pairs with 2 decimals; a second layout over a GIF background;
+  **6 animations you can combine** (slide, line by line, counter, drawn chart, beating
+  arrow, shine), with adjustable speed and counter start. A **“Search on Yahoo Finance”** box on the page helps you find a symbol.
 - **Images**: animated GIFs, and photos (JPG, PNG…) cropped on the page before upload.
 - **Scrolling messages** (up to 6): colour, speed, **days of the week, time range,
   dates** (once or every year); symbols ☺ ♥ ♪ ☼…; live info such as `{time}`, `{date}`,
@@ -71,8 +72,8 @@ Exact captures of the display (taken from its own `/capture.bmp` address, since 
 <td><img src="docs/images/en-horloge-meteo.png" width="384" alt="Weather clock"><br><sub>Weather clock</sub></td></tr>
 <tr><td><img src="docs/images/en-meteo-anime.gif" width="384" alt="Weather now"><br><sub>Weather now, animated icon</sub></td>
 <td><img src="docs/images/en-meteo-3.png" width="384" alt="3-day forecast"><br><sub>3-day forecast</sub></td></tr>
-<tr><td><img src="docs/images/en-bourse-3.png" width="384" alt="Stock with day curve"><br><sub>Stock: name, price in your currency, day curve</sub></td>
-<td><img src="docs/images/en-bourse2.png" width="384" alt="Stock over a background image"><br><sub>Stocks over a background image</sub></td></tr>
+<tr><td><img src="docs/images/en-bourse-anime.gif" width="384" alt="Animated stock page: Anthropic pushes Nvidia, the price rolls up and the day chart draws itself"><br><sub>Stock in your currency, animated: slide, counter, drawn chart, shine</sub></td>
+<td><img src="docs/images/en-bourse2-anime.gif" width="384" alt="Animated stock page over a background image"><br><sub>Stocks over a background image: lines in a cascade, beating arrow</sub></td></tr>
 <tr><td><img src="docs/images/en-message.gif" width="384" alt="Scrolling message"><br><sub>Scrolling message with live info</sub></td>
 <td><img src="docs/images/en-compte-2.png" width="384" alt="Countdown over a background image"><br><sub>Countdown over a background image</sub></td></tr>
 <tr><td><img src="docs/images/en-ephemeride-1.png" width="384" alt="Almanac"><br><sub>Almanac: date, week, day of the year (then sun and moon)</sub></td>
@@ -143,7 +144,12 @@ redistributed here.
   limit; the display has about 3.8 MB for all images). Bright colours on black look
   best; dark greys and thin text almost disappear on LEDs.
 - **Backgrounds** (stocks, countdowns) are dimmed by half: prefer bright images that
-  are calm where the text goes.
+  are calm where the text goes. The GIF decoder and a secure connection do not fit
+  in memory together, so since 1.23 a GIF behind the stock prices (Stocks II) stays
+  **still, on its first frame**, and a countdown's animated background **pauses for
+  a few seconds** while weather or stock prices update, then starts again.
+- **WiFi outage** (router restarted, for example): since 1.23 the display reconnects by
+  itself, with no time limit; the clock stays on meanwhile.
 
 ## Building from source
 
@@ -158,8 +164,12 @@ redistributed here.
   (rebuilds `langue-en.h`) before compiling.
 - Optional, never published: `secrets.h` (see `secrets.exemple.h`) to build with your WiFi
   already set; `config-perso.h` for your own default city and stock list.
-- Memory is tight (no PSRAM, each secure connection needs about 45 KB in one block):
-  after a change, check `/etat.json` (`https` failures, lowest free memory).
+- Memory is tight (no PSRAM, each secure connection needs about 45 KB): after a change,
+  check `/etat.json` (`https` failures) and `/memoire.json` (lowest useful memory, refused
+  allocations).
+- Since 1.23, keep these two files, they prevent failed connections: `build_opt.h` (read by
+  the esp32 core when compiling; caps the WiFi receive buffers at 12, see `memoire.h`) and
+  `reserve.h` (memory block set aside at startup for secure connections and the GIF decoder).
 - The esp32 core 2.0.14 has a bug: after a secure connection is closed, `WiFiClientSecure`
   calls `close(0)` and closes **file number 0** of the device, whatever it is. pixel-fr works
   around it with `ClientTls` (`donnees.h`): keep it if you change the network code.
@@ -230,8 +240,9 @@ le français et l'anglais.
   option (elles tombent aussi en blocs) ; couleurs, 12/24 h ;
 - **météo** (Open-Meteo) : maintenant (grande icône animée), détails, 3 jours, alerte pluie ;
 - **bourse** (Yahoo Finance) : 10 actions, indices ou devises, courbe, devise d'affichage
-  au choix, devises à 2 décimales, présentation sur image de fond ; champ
-  **« Chercher sur Yahoo Finance »** pour trouver le code d'une action ;
+  au choix, devises à 2 décimales, présentation sur image de fond, **6 animations
+  combinables** (glissement, ligne par ligne, compteur, courbe tracée, flèche qui bat,
+  éclat), vitesse et départ du compteur réglables ; champ **« Chercher sur Yahoo Finance »** pour trouver le code d'une action ;
 - **images** : GIF animés, photos recadrées sur la page avant l'envoi ;
 - **messages défilants** (6) : couleur, vitesse, **jours, heures, dates** (une fois ou
   chaque année), symboles ☺ ♥ ♪ ☼…, infos du moment (`{heure}`, `{date}`, `{temp}`,
@@ -251,7 +262,7 @@ Captures exactes de l'écran (prises à sa propre adresse `/capture.bmp`, depuis
 <td><img src="docs/images/fr-horloge-meteo.png" width="384" alt="Horloge météo"><br><sub>Horloge météo</sub></td></tr>
 <tr><td><img src="docs/images/fr-meteo-anime.gif" width="384" alt="Météo du moment"><br><sub>Météo du moment, icône animée</sub></td>
 <td><img src="docs/images/fr-meteo-3.png" width="384" alt="Prévisions sur 3 jours"><br><sub>Prévisions sur 3 jours</sub></td></tr>
-<tr><td><img src="docs/images/fr-bourse-3.png" width="384" alt="Action et courbe du jour"><br><sub>Bourse : nom, cours dans votre devise, courbe du jour</sub></td>
+<tr><td><img src="docs/images/fr-bourse-anime.gif" width="384" alt="Page de bourse animée : Anthropic pousse Nvidia, le cours défile et la courbe du jour se dessine"><br><sub>Bourse animée : glissement, compteur, courbe tracée, éclat</sub></td>
 <td><img src="docs/images/fr-message.gif" width="384" alt="Message défilant"><br><sub>Message défilant avec infos du moment</sub></td></tr>
 <tr><td><img src="docs/images/fr-compte-2.png" width="384" alt="Compte à rebours sur image de fond"><br><sub>Compte à rebours sur image de fond</sub></td>
 <td><img src="docs/images/fr-ephemeride-1.png" width="384" alt="Éphéméride : fête du jour"><br><sub>Éphéméride : fête du jour</sub></td></tr>
@@ -316,7 +327,12 @@ officiel de GeekMagic (non fourni ici).
   l'envoi ; environ 3,8 Mo pour toutes les images). Les couleurs vives sur fond noir rendent
   le mieux ; les gris sombres et les textes fins disparaissent presque.
 - **Images de fond** (bourse, comptes à rebours) : assombries de moitié, préférez des images
-  claires et calmes là où passe le texte.
+  claires et calmes là où passe le texte. Le décodeur de GIF et une connexion sécurisée ne
+  tiennent pas ensemble en mémoire : depuis la 1.23, un GIF derrière les cours (Bourse II)
+  reste **fixe, sur sa première image**, et le fond animé d'un compte à rebours **se fige
+  quelques secondes** pendant la mise à jour de la météo ou des cours, puis repart.
+- **Coupure du WiFi** (box redémarrée, par exemple) : depuis la 1.23, l'écran se reconnecte
+  seul, sans limite de durée ; l'heure reste affichée en attendant.
 
 **À savoir** : pas de mot de passe sur la page de réglages (toute personne de votre réseau
 local peut les changer) ; ne jamais exposer l'écran sur Internet. Météo Open-Meteo gratuite

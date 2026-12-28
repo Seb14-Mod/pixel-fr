@@ -168,7 +168,82 @@ void eteindrePointAcces() {
   finEssaiPointAcces = 0;
 }
 
+// --- Surveillance du WiFi (v1.23) ------------------------------------------
+// Le cœur ESP32 ne se reconnecte pas toujours seul : si la box annonce son
+// départ (code 8), il considère la coupure comme voulue et n'essaie plus. Le
+// 25/12/2026 vers 4 h, la box a relancé son WiFi et l'écran est resté hors
+// ligne jusqu'à ce qu'on le débranche. Ici : 15 s sans WiFi → nouvelle
+// connexion, puis toutes les 30 s, sans limite, sur les réseaux connus (celui
+// qui marchait d'abord). L'écran continue d'afficher l'heure pendant ce temps.
+// Second cas : WiFi « connecté » mais plus aucune réponse (10 min et au moins
+// 5 échecs depuis la dernière réussite) → on se reconnecte aussi.
+static const uint32_t WIFI_PERDU_MS = 15000, WIFI_ESSAI_MS = 30000, WIFI_MUET_MS = 600000;
+extern uint32_t nbReussitesHttps, nbEchecsHttps;  // donnees.h
+int indexReseau = 0;                      // réseau qui marchait en dernier
+uint32_t wifiPerduDepuis = 0, dernierEssaiWifi = 0;
+int essaisWifi = 0, indexEssaye = 0;
+uint32_t reussitesVues = 0, echecsVus = 0, derniereReussiteMillis = 0;
+// Diagnostic (/etat.json) : écrits par la tâche des évènements WiFi.
+volatile uint32_t nbCoupuresWifi = 0, nbRelancesWifi = 0, dureeCoupureWifi = 0;
+volatile int raisonCoupureWifi = 0;       // première raison de la dernière coupure (code ESP-IDF)
+volatile bool wifiEtaitConnecte = false;
+
+void noterCoupuresWifi() {
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
+    if (!wifiEtaitConnecte) return;       // les essais ratés suivants ne comptent pas
+    wifiEtaitConnecte = false;
+    nbCoupuresWifi++;
+    raisonCoupureWifi = info.wifi_sta_disconnected.reason;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) { wifiEtaitConnecte = true; }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
+}
+
+void relancerWifi(int i) {
+  dernierEssaiWifi = millis();
+  nbRelancesWifi++;
+  WiFi.disconnect(false, false);
+  WiFi.begin(candidats[i].r.ssid, candidats[i].r.mdp);
+}
+
+void surveillerWifi() {
+  if (modeSecours || nbCandidats == 0) return;  // point d'accès : voir gererReseauSecours
+  uint32_t t = millis();
+  if (WiFi.status() == WL_CONNECTED) {
+    if (wifiPerduDepuis) {
+      dureeCoupureWifi = (t - wifiPerduDepuis) / 1000;
+      if (essaisWifi > 0) {
+        indexReseau = indexEssaye;
+        strlcpy(wifiSource, candidats[indexReseau].source, sizeof wifiSource);
+      }
+      wifiPerduDepuis = 0;
+      essaisWifi = 0;
+      derniereReussiteMillis = t;
+      echecsVus = nbEchecsHttps;
+    }
+    if (nbReussitesHttps != reussitesVues || !derniereReussiteMillis) {
+      reussitesVues = nbReussitesHttps;
+      echecsVus = nbEchecsHttps;
+      derniereReussiteMillis = t | 1;
+    } else if (t - derniereReussiteMillis > WIFI_MUET_MS && nbEchecsHttps - echecsVus >= 5) {
+      derniereReussiteMillis = t | 1;     // prochain essai dans 10 min au plus tôt
+      echecsVus = nbEchecsHttps;
+      relancerWifi(indexReseau);
+    }
+    return;
+  }
+  if (!wifiPerduDepuis) { wifiPerduDepuis = t | 1; return; }
+  if (t - wifiPerduDepuis < WIFI_PERDU_MS || WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
+  if (essaisWifi && t - dernierEssaiWifi < WIFI_ESSAI_MS) return;
+  // Trois essais sur le réseau qui marchait, un sur un autre, et ainsi de suite.
+  indexEssaye = indexReseau;
+  if (essaisWifi % 4 == 3 && nbCandidats > 1)
+    indexEssaye = (indexReseau + 1 + (essaisWifi / 4) % (nbCandidats - 1)) % nbCandidats;
+  essaisWifi++;
+  relancerWifi(indexEssaye);
+}
+
 void connecterWifi() {
+  noterCoupuresWifi();  // v1.23
   WiFi.persistent(false);  // ne pas réécrire le WiFi mémorisé par le système
   WiFi.setHostname("pixel-fr");
   WiFi.mode(WIFI_STA);
@@ -187,6 +262,7 @@ void connecterWifi() {
     uint32_t delai = i ? 15000 : (nbCandidats == 1 ? 30000 : 20000);
     if (essayerReseau(candidats[i].r.ssid, candidats[i].r.mdp, delai)) {
       strlcpy(wifiSource, candidats[i].source, sizeof wifiSource);
+      indexReseau = i;  // v1.23 : surveillerWifi
       demarrerMdns();
       return;
     }

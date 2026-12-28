@@ -77,6 +77,9 @@ static const char *const ACTIONS[] = {
 #define COULEUR_NOM_BOURSE  0xFFC800  // nom de la société (jaune)
 #define COULEUR_PRIX_BOURSE 0xFFFFFF  // prix (blanc)
 #define FOND_BOURSE         ""        // image de fond de la « Bourse II » (nom dans /image), vide = noir
+#define ANIMATIONS_BOURSE   0x3F      // v1.23 : les 6 animations des cours (bits ANIM_… de reglages.h), 0 = aucune
+#define DEPART_COMPTEUR     0         // v1.23 : le compteur part de ce pourcentage du cours (0 = de zéro, 0 à 99)
+#define VITESSE_ANIMATIONS  2         // v1.23 : 0 très lente (×3), 1 lente (×2,2), 2 normale (×1,5), 3 rapide (×1)
 
 // --- Message défilant (v1.4) : vide par défaut ----------------------------
 #define MESSAGE_COULEUR        6   // 0 blanc 1 jaune 2 cyan 3 vert 4 orange 5 rouge 6 arc-en-ciel

@@ -184,7 +184,9 @@ constexpr uint16_t GRIS_FONCE = rgb(90, 90, 90);
 
 // Courbe de la journée entre les lignes « haut » et « bas » : remplissage
 // discret, ligne colorée, clôture de la veille en pointillés.
-void dessinerCourbe(const Actif &a, int haut, int bas, uint16_t couleur) {
+// v1.23 : décalée de dx (glissement), tracée sur ses « limite » premières
+// colonnes seulement (courbe qui se dessine) ; les pointillés, en entier.
+void dessinerCourbe(const Actif &a, int haut, int bas, uint16_t couleur, int dx = 0, int limite = LARGEUR) {
   bool avecVeille = a.veille > 0;  // sans clôture connue : ni référence ni échelle faussée
   float mini = avecVeille ? a.veille : a.courbe[0], maxi = mini;
   for (int i = 0; i < a.nbCourbe; i++) {
@@ -204,14 +206,16 @@ void dessinerCourbe(const Actif &a, int haut, int bas, uint16_t couleur) {
     y[x] = ligneDe(a.courbe[i] + (a.courbe[i + 1] - a.courbe[i]) * frac);
   }
   uint16_t fond = couleur == VERT ? rgb(0, 60, 18) : couleur == ROUGE ? rgb(70, 10, 5) : rgb(35, 35, 35);
-  for (int x = 0; x < LARGEUR; x++) {
-    if (y[x] < bas) toile->drawFastVLine(x, y[x] + 1, bas - y[x], fond);
+  if (limite > LARGEUR) limite = LARGEUR;
+  for (int x = 0; x < limite; x++) {
+    if (y[x] < bas) toile->drawFastVLine(x + dx, y[x] + 1, bas - y[x], fond);
   }
   if (avecVeille) {
     int yVeille = ligneDe(a.veille);
-    for (int x = 0; x < LARGEUR; x += 2) toile->drawPixel(x, yVeille, GRIS_FONCE);
+    for (int x = 0; x < LARGEUR; x += 2) toile->drawPixel(x + dx, yVeille, GRIS_FONCE);
   }
-  for (int x = 1; x < LARGEUR; x++) toile->drawLine(x - 1, y[x - 1], x, y[x], couleur);
+  if (limite == 1) toile->drawPixel(dx, y[0], couleur);
+  for (int x = 1; x < limite; x++) toile->drawLine(x - 1 + dx, y[x - 1], x + dx, y[x], couleur);
 }
 
 // Prix et devise (v1.11) : « 85,26€ » en français ; en anglais, symbole devant
@@ -241,26 +245,131 @@ void variationAffichee(const Actif &a, char *pourcent, size_t taille, bool &haus
   nombreFr(fabsf(a.variation), a.paireDevises ? 2 : 1, pourcent, taille);
 }
 
+// --- Animations des cours (v1.23) ---------------------------------------------
+// Six animations combinables (réglage « animations » de la bourse, bits ANIM_…).
+// Chaque image ne dépend que de t, le temps écoulé depuis le début de la page
+// (ms) : un même t donne toujours la même image (/capture.bmp?t=…).
+//  - glissement : la nouvelle page pousse la précédente vers la gauche ;
+//  - ligne par ligne : nom, cours, puis variation (ou courbe) arrivent l'un
+//    après l'autre en tombant de 4 points ; avec le glissement : en cascade,
+//    chaque ligne pousse celle d'avant ;
+//  - compteur : cours et variation défilent depuis zéro, ou depuis le
+//    pourcentage choisi (« départ du compteur »), en freinant fort à la fin
+//    (les derniers chiffres défilent un par un) ;
+//  - courbe tracée : la courbe se dessine de gauche à droite ;
+//  - flèche qui bat : ▲ monte et ▼ descend d'un point (pages sans courbe) ;
+//  - éclat : un reflet oblique passe sur le cours, toutes les 4 secondes.
+// Rien n'est réservé en mémoire : la page est redessinée, au plus toutes les
+// 40 ms pendant l'arrivée et l'éclat, puis seulement quand la flèche bouge.
+// Durées ci-dessous pour la vitesse « rapide » ; le réglage « vitesse des
+// animations » les multiplie (×1,5 normale, ×2,2 lente, ×3 très lente ; la
+// flèche bat au plus 2 fois moins vite, l'éclat revient toutes les 4 s au moins).
+constexpr int32_t ANIM_GLISSE_MS = 450, ANIM_CASCADE_MS = 140, ANIM_LIGNE_MS = 220, ANIM_CHUTE = 4,
+                  ANIM_COMPTEUR_MS = 1400, ANIM_COURBE_MS = 1100, ANIM_FLECHE_MS = 450,
+                  ANIM_FIN_ARRIVEE_MS = 1700, ANIM_ECLAT_DEBUT_MS = 1900, ANIM_ECLAT_PERIODE_MS = 4000,
+                  ANIM_ECLAT_MS = 600;
+
+int lenteurAnimations() { return LENTEURS_ANIMATIONS[constrain(reglages.vitesseAnimations, 0, NB_VITESSES_ANIMATIONS - 1)]; }
+// Temps « rapide » équivalent à t (ms réelles depuis le début de la page)
+uint32_t tempsAnime(uint32_t t) { return (uint32_t)((uint64_t)t * 100 / lenteurAnimations()); }
+uint32_t demiBattementFleche() { return ANIM_FLECHE_MS * min(lenteurAnimations(), 200) / 100; }
+bool arriveeEnCours(uint32_t t) { return tempsAnime(t) < (uint32_t)ANIM_FIN_ARRIVEE_MS; }
+
+float adoucir(float f) {  // 0 → 1, rapide au début, doux à l'arrivée
+  if (f <= 0) return 0;
+  if (f >= 1) return 1;
+  float u = 1 - f;
+  return 1 - u * u * u;
+}
+
+float freiner(float f) {  // compteur : très rapide au début, très lent à la fin
+  if (f <= 0) return 0;
+  if (f >= 1) return 1;
+  return (1 - powf(2, -10 * f)) / (1 - powf(2, -10));
+}
+
+struct EtatPage {
+  int dx[3] = {0, 0, 0}, dy[3] = {0, 0, 0};  // lignes 0 nom, 1 cours, 2 variation ou courbe
+  bool visible[3] = {true, true, true};
+  float compteur = 1;          // fraction du cours affichée (départ choisi → 1)
+  int limiteCourbe = LARGEUR;  // colonnes de la courbe déjà tracées
+  int fleche = 0;              // décalage vertical de ▲ ou ▼
+};
+
+int32_t debutLigne(int i, int bits) {
+  if (!(bits & ANIM_LIGNES)) return 0;
+  return i * ((bits & ANIM_GLISSEMENT) ? ANIM_CASCADE_MS : ANIM_LIGNE_MS);
+}
+
+EtatPage etatAnime(uint32_t t, int bits, bool hausse, bool baisse) {
+  EtatPage e;
+  int32_t tt = (int32_t)tempsAnime(t);
+  for (int i = 0; i < 3; i++) {
+    int32_t u = tt - debutLigne(i, bits);
+    if (bits & ANIM_GLISSEMENT) {
+      e.dx[i] = LARGEUR - (int)lroundf(adoucir((float)u / ANIM_GLISSE_MS) * LARGEUR);
+    } else if (bits & ANIM_LIGNES) {
+      e.visible[i] = u >= 0;
+      e.dy[i] = -(int)lroundf(ANIM_CHUTE * (1 - adoucir((float)u / ANIM_LIGNE_MS)));
+    }
+  }
+  if (bits & ANIM_COMPTEUR) {  // fraction du cours affichée : du départ choisi à 1
+    float depart = constrain(reglages.departCompteur, 0, 99) / 100.0f;
+    e.compteur = depart + (1 - depart) * freiner((float)(tt - debutLigne(1, bits)) / ANIM_COMPTEUR_MS);
+  }
+  if (bits & ANIM_COURBE) e.limiteCourbe = (int)lroundf(adoucir((float)(tt - debutLigne(2, bits)) / ANIM_COURBE_MS) * LARGEUR);
+  if ((bits & ANIM_FLECHE) && (t / demiBattementFleche()) % 2) e.fleche = hausse ? -1 : baisse ? 1 : 0;
+  return e;
+}
+
+// Éclat : début et passage ralentis comme le reste, retour toutes les 4 s
+// (ou plus si le passage est long). Renvoie -1 hors éclat, sinon 0 → 1.
+float avanceEclat(uint32_t t) {
+  if (!(reglages.animationsBourse & ANIM_ECLAT)) return -1;
+  uint32_t l = lenteurAnimations(), debut = ANIM_ECLAT_DEBUT_MS * l / 100, passage = ANIM_ECLAT_MS * l / 100;
+  uint32_t periode = max((uint32_t)ANIM_ECLAT_PERIODE_MS, passage + 1000);
+  if (t < debut || (t - debut) % periode >= passage) return -1;
+  return (float)((t - debut) % periode) / passage;
+}
+bool eclatEnCours(uint32_t t) { return avanceEclat(t) >= 0; }
+
+// Reflet : bande oblique qui traverse les points du cours (couleur du prix)
+// entre les lignes yHaut et yHaut + hauteur. Sur un prix blanc, reflet doré.
+void dessinerEclat(uint32_t t, int yHaut, int hauteur) {
+  float avance = avanceEclat(t);
+  if (avance < 0) return;
+  uint16_t couleur = couleur565(reglages.couleurPrixBourse);
+  bool presqueBlanc = ((couleur >> 11) & 31) >= 28 && ((couleur >> 5) & 63) >= 56 && (couleur & 31) >= 28;
+  uint16_t reflet = presqueBlanc ? rgb(255, 200, 60) : BLANC;
+  float bx = -12 + avance * 90;
+  uint16_t *p = toile->getBuffer();
+  for (int y = max(0, yHaut); y < min(HAUTEUR, yHaut + hauteur); y++)
+    for (int x = 0; x < LARGEUR; x++)
+      if (p[y * LARGEUR + x] == couleur && fabsf(x - bx + (y - yHaut) * 0.6f) < 2.5f) p[y * LARGEUR + x] = reflet;
+}
+
+
 // Mise en page avec courbe : nom ; prix + variation ; courbe de la journée.
 // v1.9 : couleurs du nom et du prix choisies sur la page web.
-void dessinerActifAvecCourbe(const Actif &a) {
-  toile->fillScreen(NOIR);
+// v1.23 : animée (EtatPage) ; renvoie la ligne du haut du prix (éclat).
+int composerAvecCourbe(const Actif &a, const EtatPage &e) {
   char nom[24];
   strlcpy(nom, a.nom, sizeof nom);
   tronquer(nom, LARGEUR);
-  texteCentre(0, nom, couleur565(reglages.couleurNomBourse));
+  if (e.visible[0]) dessinerTexte((LARGEUR - largeurTexte(nom)) / 2 + e.dx[0], e.dy[0], nom, couleur565(reglages.couleurNomBourse));
 
   bool hausse, baisse;
   char pourcent[12], variation[16];
   variationAffichee(a, pourcent, sizeof pourcent, hausse, baisse);
   uint16_t couleur = hausse ? VERT : baisse ? ROUGE : GRIS;
-  snprintf(variation, sizeof variation, "%s%s%%", hausse ? "+" : baisse ? "-" : "", pourcent);
+  const char *signe = hausse ? "+" : baisse ? "-" : "";
+  snprintf(variation, sizeof variation, "%s%s%%", signe, pourcent);
   // v1.8 : période autre que la journée → étiquette grise devant (« 1M +3,2% »).
   const char *periode = etiquettePeriode(reglages.boursePeriode);
   int lPeriode = periode[0] ? largeurMini(periode) + 3 : 0;
   int lVariation = lPeriode + largeurMini(variation);
 
-  // Prix : autant de décimales que la place le permet.
+  // Prix : autant de décimales que la place le permet (calculé sur le cours final).
   float absolu = fabsf(a.prix);
   int decimales = absolu >= 1000 ? 0 : absolu >= 100 ? 1 : absolu >= 1 ? 2 : 3;
   char nombre[16], prix[28];
@@ -270,33 +379,45 @@ void dessinerActifAvecCourbe(const Actif &a) {
     if (largeurTexte(prix) + 3 + lVariation <= LARGEUR || decimales == 0) break;
     decimales--;
   }
-  if (largeurTexte(prix) + 3 + lVariation > LARGEUR) formaterPrix(prix, sizeof prix, nombre, a.unite, false);
-  dessinerTexte(0, 8, prix, couleur565(reglages.couleurPrixBourse));
-  if (lPeriode) dessinerMini(LARGEUR - lVariation, 9, periode, GRIS);
-  dessinerMini(LARGEUR - lVariation + lPeriode, 9, variation, couleur);
-
-  dessinerCourbe(a, 17, 31, couleur);
-  afficherToile();
+  bool approx = a.converti && largeurTexte(prix) + 3 + lVariation <= LARGEUR;
+  if (e.compteur < 1) {  // compteur : mêmes décimales, valeurs en cours
+    nombreFr(a.prix * e.compteur, decimales, nombre, sizeof nombre);
+    nombreFr(fabsf(a.variation * e.compteur), a.paireDevises ? 2 : 1, pourcent, sizeof pourcent);
+    snprintf(variation, sizeof variation, "%s%s%%", signe, pourcent);
+  }
+  formaterPrix(prix, sizeof prix, nombre, a.unite, approx);
+  if (e.visible[1]) {
+    dessinerTexte(e.dx[1], 8 + e.dy[1], prix, couleur565(reglages.couleurPrixBourse));
+    if (lPeriode) dessinerMini(LARGEUR - lVariation + e.dx[1], 9 + e.dy[1], periode, GRIS);
+    dessinerMini(LARGEUR - lVariation + lPeriode + e.dx[1], 9 + e.dy[1], variation, couleur);
+  }
+  if (e.visible[2]) dessinerCourbe(a, 17, 31, couleur, e.dx[2], e.limiteCourbe);
+  return 8;
 }
 
 // Les trois lignes d'une page sans courbe : nom, prix en grand, variation.
 // v1.9 : partagées avec la Bourse II, qui les écrit sur une image de fond.
+// v1.23 : compteur < 1 → cours et variation en cours de défilement (mêmes
+// décimales et même taille que le cours final ; composerLignes les cale à
+// droite de la place du texte final : le texte ne saute pas).
 struct LigneTexte { int y; char t[32]; uint16_t couleur; uint8_t taille; };
 
-void lignesActif(const Actif &a, LigneTexte l[3]) {
+void lignesActif(const Actif &a, LigneTexte l[3], float compteur = 1) {
   strlcpy(l[0].t, a.nom, sizeof l[0].t);
   tronquer(l[0].t, LARGEUR);
   l[0].y = 0;
   l[0].couleur = couleur565(reglages.couleurNomBourse);
   l[0].taille = 1;
 
-  float v = a.prix, absolu = fabsf(v);
+  float v = a.prix * compteur, absolu = fabsf(a.prix);
   int decimales = absolu >= 1000 ? 0 : absolu >= 10 ? 1 : absolu >= 1 ? 2 : 3;
   char nombre[16];
-  nombreFr(v, decimales, nombre, sizeof nombre);
+  nombreFr(a.prix, decimales, nombre, sizeof nombre);
   formaterPrix(l[1].t, sizeof l[1].t, nombre, a.unite, false);
   l[1].couleur = couleur565(reglages.couleurPrixBourse);
   if (largeurTexte(l[1].t, 2) <= LARGEUR) {
+    nombreFr(v, decimales, nombre, sizeof nombre);
+    formaterPrix(l[1].t, sizeof l[1].t, nombre, a.unite, false);
     l[1].y = 10;
     l[1].taille = 2;
   } else {  // trop large en grand : petit caractère, deux décimales
@@ -309,6 +430,7 @@ void lignesActif(const Actif &a, LigneTexte l[3]) {
   bool hausse, baisse;
   char pourcent[12];
   variationAffichee(a, pourcent, sizeof pourcent, hausse, baisse);
+  if (compteur < 1) nombreFr(fabsf(a.variation * compteur), a.paireDevises ? 2 : 1, pourcent, sizeof pourcent);
   const char *fleche = hausse ? "▲" : baisse ? "▼" : "=", *signe = hausse ? "+" : baisse ? "-" : "";
   const char *periode = etiquettePeriode(reglages.boursePeriode);  // v1.8, ex. « 1M »
   if (periode[0]) {  // « ▲ +3,2% 1M », sans espace ni ≈ si la place manque
@@ -322,32 +444,64 @@ void lignesActif(const Actif &a, LigneTexte l[3]) {
   l[2].taille = 1;
 }
 
-void dessinerActif(const Actif &a) {
-  if (reglages.graphiqueBourse && a.nbCourbe >= 2) { dessinerActifAvecCourbe(a); return; }
-  toile->fillScreen(NOIR);
-  LigneTexte l[3];
-  lignesActif(a, l);
-  for (const LigneTexte &x : l) texteCentre(x.y, x.t, x.couleur, x.taille);
-  afficherToile();
+// Un texte dont le premier caractère (la flèche) est décalé verticalement.
+void ecrireLigne(const char *t, int x, int y, uint16_t couleur, uint8_t taille, int decalPremier) {
+  if (!decalPremier) { dessinerTexte(x, y, t, couleur, taille); return; }
+  uint32_t u = lireUtf8(t);  // avance t d'un caractère
+  dessinerCaractere(x, y + decalPremier, u, couleur, taille);
+  dessinerTexte(x + 6 * taille, y, t, couleur, taille);
 }
 
-// Bourse II (v1.9) : les mêmes lignes sur une image de fond (GIF animé ou
-// JPG), assombrie de moitié ; chaque texte a un contour noir d'un pixel pour
-// rester lisible quelle que soit l'image. fond : 64x32 pixels.
-void dessinerActifSurImage(const Actif &a, const uint16_t *fond) {  // v1.18 : fond nullptr = noir
-  uint16_t *t = toile->getBuffer();
-  if (fond) for (int i = 0; i < LARGEUR * HAUTEUR; i++) t[i] = (fond[i] >> 1) & 0x7BEF;  // chaque couleur divisée par 2
-  else toile->fillScreen(NOIR);
-  LigneTexte l[3];
-  lignesActif(a, l);
-  for (const LigneTexte &x : l) {  // d'abord tous les contours, puis tous les textes
-    int x0 = (LARGEUR - largeurTexte(x.t, x.taille)) / 2;
-    for (int dy = -1; dy <= 1; dy++)
-      for (int dx = -1; dx <= 1; dx++)
-        if (dx || dy) dessinerTexte(x0 + dx, x.y + dy, x.t, NOIR, x.taille);
+// Mise en page sans courbe ; contour = Bourse II (v1.9) : chaque texte a un
+// contour noir d'un pixel pour rester lisible quelle que soit l'image.
+// Renvoie la ligne du haut du prix et sa hauteur (éclat).
+int composerLignes(const Actif &a, const EtatPage &e, bool contour, int &hauteurPrix) {
+  LigneTexte l[3], final[3];
+  lignesActif(a, l, e.compteur);
+  lignesActif(a, final);
+  int x[3], y[3];
+  for (int i = 0; i < 3; i++) {  // centré comme le texte final, calé à sa droite
+    int lf = largeurTexte(final[i].t, final[i].taille);
+    x[i] = (LARGEUR - lf) / 2 + lf - largeurTexte(l[i].t, l[i].taille) + e.dx[i];
+    y[i] = l[i].y + e.dy[i];
   }
-  for (const LigneTexte &x : l) texteCentre(x.y, x.t, x.couleur, x.taille);
-  afficherToile();
+  if (contour)  // d'abord tous les contours, puis tous les textes
+    for (int i = 0; i < 3; i++) {
+      if (!e.visible[i]) continue;
+      for (int oy = -1; oy <= 1; oy++)
+        for (int ox = -1; ox <= 1; ox++)
+          if (ox || oy) ecrireLigne(l[i].t, x[i] + ox, y[i] + oy, NOIR, l[i].taille, i == 2 ? e.fleche : 0);
+    }
+  for (int i = 0; i < 3; i++)
+    if (e.visible[i]) ecrireLigne(l[i].t, x[i], y[i], l[i].couleur, l[i].taille, i == 2 ? e.fleche : 0);
+  hauteurPrix = 7 * l[1].taille;
+  return l[1].y;
+}
+
+// Image complète d'une page de bourse à l'instant t (v1.23) : fond (noir, ou
+// image assombrie de moitié pour la Bourse II), page précédente poussée par le
+// glissement, page actuelle, éclat. Puis afficherToile() (sauf capture).
+void composerBourse(const Actif &a, const Actif *precedent, uint32_t t, bool bourse2, const uint16_t *fond) {
+  uint16_t *p = toile->getBuffer();
+  if (bourse2 && fond) for (int i = 0; i < LARGEUR * HAUTEUR; i++) p[i] = (fond[i] >> 1) & 0x7BEF;  // chaque couleur divisée par 2
+  else toile->fillScreen(NOIR);
+  int bits = reglages.animationsBourse;
+  bool hausse, baisse;
+  char inutile[12];
+  variationAffichee(a, inutile, sizeof inutile, hausse, baisse);
+  EtatPage e = etatAnime(t, bits, hausse, baisse);
+  auto composer = [&](const Actif &x, const EtatPage &ep, int &hauteur) {
+    if (!bourse2 && reglages.graphiqueBourse && x.nbCourbe >= 2) { hauteur = 8; return composerAvecCourbe(x, ep); }
+    return composerLignes(x, ep, bourse2, hauteur);
+  };
+  int hauteur = 0;
+  if (precedent && (bits & ANIM_GLISSEMENT) && e.dx[2] > 0) {
+    EtatPage ep;  // complète, poussée ligne à ligne par la nouvelle
+    for (int i = 0; i < 3; i++) ep.dx[i] = e.dx[i] - LARGEUR;
+    composer(*precedent, ep, hauteur);
+  }
+  int yPrix = composer(a, e, hauteur);
+  dessinerEclat(t, yPrix, hauteur);
 }
 
 // --- Couleurs animées (v1.4) -------------------------------------------------

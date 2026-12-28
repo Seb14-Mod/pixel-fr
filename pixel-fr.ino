@@ -18,6 +18,7 @@
 
 #include "commun.h"
 #include "plantage.h"  // v1.22 : enregistreur de plantage (cause, adresse, pile d'appels)
+#include "memoire.h"  // v1.23 : mémoire utile et journal des manques
 #include "texte.h"  // (v1.12 : secrets.h, facultatif, est inclus par reseau.h)
 #include "icones.h"
 #include "reglages.h"
@@ -322,6 +323,8 @@ void setup() {
   lirePlantage(cause);              // v1.22 : plantage noté avant ce redémarrage ?
   installerEnregistreurPlantage();  // v1.22 : cœur 1 (le cœur 0 : tacheReseau)
   noterEtape("demarrage");
+  surveillerMemoire();              // v1.23 : note chaque réservation refusée (memoire.h)
+  installerReserve();               // v1.23 : bloc réservé aux connexions et aux images (reserve.h)
   simulerEchecMiseAJour();          // v1.18 : essai demandé par /diagnostic/echec-maj (une seule fois)
   relancerMiseAJourAvortee(cause);  // v1.18 (redémarre si une mise à jour est à relancer)
 
@@ -360,14 +363,23 @@ void setup() {
 
 void loop() {
   noterEtape("web");
+  uint32_t debutWeb = millis();
   serveur.handleClient();
+  if (strcmp(etapeBoucle, "web") || millis() - debutWeb > 3) {  // v1.23 : une page vient d'être servie (memoire.h)
+    strlcpy(dernierWeb, etapeBoucle, sizeof dernierWeb);
+    if (strlen(etapeBoucle) >= sizeof dernierWeb) dernierWeb[0] = 0;  // nom d'image : coupé au milieu d'un accent, on s'en passe
+    dernierWebMillis = millis() | 1;
+  }
   lireBouton();
-  noterEtape(nomEcranAffiche());
+  ecranEnCours = nomEcranAffiche();
+  pageEnCours = sousPage;
+  noterEtape(ecranEnCours);
   gererSequence();
   noterEtape("luminosite, validation, wifi");
   gererLuminosite();
   gererValidation();
   remettreCompteurAZero();
   gererReseauSecours();
+  surveillerWifi();  // v1.23
   delay(1);
 }

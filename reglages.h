@@ -57,6 +57,14 @@ static const int NB_DEVISES = sizeof(DEVISES) / sizeof(DEVISES[0]);
 static const char *const NOMS_DEVISES[] = {"EUR", "USD", "GBP", "CHF", "CAD", "AUD", "JPY"};
 static const int NB_PERIODES_BOURSE = 5;
 static const char *const NOMS_PERIODES_BOURSE[] = {"jour", "5jours", "mois", "6mois", "an"};
+// Animations des cours (v1.23), combinables : un bit chacune, dans cet ordre.
+static const char *const NOMS_ANIMATIONS_BOURSE[] = {"glissement", "compteur", "fleche", "lignes", "courbe", "eclat"};
+static const int NB_ANIMATIONS_BOURSE = 6;
+// v1.23 : vitesse des animations, durées multipliées par LENTEURS_ANIMATIONS / 100
+static const char *const NOMS_VITESSES_ANIMATIONS[] = {"tres_lente", "lente", "normale", "rapide"};
+static const int LENTEURS_ANIMATIONS[] = {300, 220, 150, 100};
+static const int NB_VITESSES_ANIMATIONS = 4;
+enum { ANIM_GLISSEMENT = 1, ANIM_COMPTEUR = 2, ANIM_FLECHE = 4, ANIM_LIGNES = 8, ANIM_COURBE = 16, ANIM_ECLAT = 32 };
 
 // Fuseaux horaires proposés (v1.8) : nom IANA (envoyé à Open-Meteo), règle
 // POSIX (heure d'été comprise) pour l'horloge de l'ESP32, libellé de la page,
@@ -198,6 +206,9 @@ struct Reglages {
   char fondBourse[44];                 // image de fond de la Bourse II (nom dans /image), vide = noir
   int langue;                          // v1.10 : 0 français, 1 anglais (écran et page web)
   int devise;                          // v1.11 : indice dans DEVISES
+  int animationsBourse;                // v1.23 : bits ANIM_…
+  int vitesseAnimations;               // v1.23 : indice dans NOMS_VITESSES_ANIMATIONS
+  int departCompteur;                  // v1.23 : % du cours d'où part le compteur (0 à 99)
 };
 
 // Nom d'image de fond acceptable (v1.9) : vide, ou un nom de fichier GIF/JPG
@@ -261,6 +272,9 @@ void reglagesParDefaut(Reglages &r) {
   r.couleurNomBourse = COULEUR_NOM_BOURSE;
   r.couleurPrixBourse = COULEUR_PRIX_BOURSE;
   strlcpy(r.fondBourse, FOND_BOURSE, sizeof r.fondBourse);
+  r.animationsBourse = ANIMATIONS_BOURSE;
+  r.vitesseAnimations = VITESSE_ANIMATIONS;
+  r.departCompteur = DEPART_COMPTEUR;
   r.langue = LANGUE;
   r.devise = DEVISE;
 }
@@ -327,6 +341,10 @@ void reglagesVersJson(const Reglages &r, JsonDocument &d) {
   d["bourse"]["couleur_nom"] = coul3[0];
   d["bourse"]["couleur_prix"] = coul3[1];
   d["bourse"]["fond"] = (char *)r.fondBourse;
+  JsonArray anim = d["bourse"]["animations"].to<JsonArray>();  // v1.23
+  for (int i = 0; i < NB_ANIMATIONS_BOURSE; i++) if (r.animationsBourse & (1 << i)) anim.add(NOMS_ANIMATIONS_BOURSE[i]);
+  d["bourse"]["vitesse_animations"] = NOMS_VITESSES_ANIMATIONS[r.vitesseAnimations];
+  d["bourse"]["depart_compteur"] = r.departCompteur;
   d["langue"] = NOMS_LANGUES[r.langue];
   d["devise"] = NOMS_DEVISES[r.devise];
   // v1.17 : plusieurs messages. « message » (le premier) reste écrit pour qu'un
@@ -629,6 +647,19 @@ bool reglagesDepuisJson(JsonDocument &d, const Reglages &base, Reglages &r, Stri
       if (!bo["fond"].is<const char *>() || !nomFondValide(f)) { erreur = "image de fond : nom de fichier GIF ou JPG attendu"; return false; }
       strlcpy(r.fondBourse, f, sizeof r.fondBourse);
     }
+    JsonVariant an = bo["animations"];  // v1.23 : liste de noms, vide = aucune
+    if (!an.isNull()) {
+      if (!an.is<JsonArray>()) { erreur = "animations : liste attendue"; return false; }
+      int bits = 0;
+      for (JsonVariant v : an.as<JsonArray>()) {
+        int i = indiceDans(v | "", NOMS_ANIMATIONS_BOURSE, NB_ANIMATIONS_BOURSE);
+        if (i < 0) { erreur = "animation inconnue"; return false; }
+        bits |= 1 << i;
+      }
+      r.animationsBourse = bits;
+    }
+    if (!lireChoix(bo["vitesse_animations"], NOMS_VITESSES_ANIMATIONS, NB_VITESSES_ANIMATIONS, r.vitesseAnimations, "vitesse des animations", erreur)) return false;
+    if (!lireEntier(bo["depart_compteur"], 0, 99, r.departCompteur, "départ du compteur", erreur)) return false;
   }
   JsonVariant ap = d["alerte_pluie"];
   if (!ap.isNull()) {

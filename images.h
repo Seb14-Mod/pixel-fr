@@ -6,6 +6,7 @@
 #include <AnimatedGIF.h>
 #include <JPEGDEC.h>
 #include <new>
+#include "reserve.h"  // v1.23 : bloc partagé avec les connexions sécurisées
 
 static const int MAX_IMAGES = 64;
 String images[MAX_IMAGES];
@@ -20,7 +21,10 @@ int nbImages = 0;
 // écrans à image, les connexions sécurisées ont ainsi 28 Ko de plus (en 1.17,
 // il leur en manquait : « SSL - Memory allocation failed »).
 static const size_t TAILLE_DECODEUR = sizeof(AnimatedGIF) > sizeof(JPEGDEC) ? sizeof(AnimatedGIF) : sizeof(JPEGDEC);
-uint8_t *memoireDecodeur = nullptr;  // malloc : alignée sur 4 octets, suffisant sur ESP32
+// v1.23 : le décodeur prend d'abord le bloc réservé (reserve.h) ; le tas
+// seulement si une connexion s'en sert (bouton « Afficher » de la page).
+static_assert(TAILLE_DECODEUR <= sizeof blocReserve, "le bloc réservé est trop petit pour le décodeur");
+uint8_t *memoireDecodeur = nullptr;  // alignée sur 4 octets, suffisant sur ESP32
 uint32_t nbEchecsMemoireImage = 0;   // ouvertures refusées faute de mémoire (diagnostic, /etat.json)
 AnimatedGIF *gif = nullptr;  // construit dans memoireDecodeur quand un GIF est ouvert
 File fichierImage;
@@ -35,6 +39,7 @@ uint16_t *fondImage = nullptr;   // v1.18 : sur le tas, seulement quand un fond 
 inline uint16_t *tamponImage() { return cibleImage ? cibleImage : toile->getBuffer(); }
 
 bool reserverDecodeur() {
+  if (!memoireDecodeur) memoireDecodeur = prendreBlocImage();
   if (!memoireDecodeur) memoireDecodeur = (uint8_t *)malloc(TAILLE_DECODEUR);
   if (!memoireDecodeur) nbEchecsMemoireImage++;
   decodeurOccupe = memoireDecodeur != nullptr;
@@ -42,7 +47,8 @@ bool reserverDecodeur() {
 }
 
 void rendreDecodeur() {
-  free(memoireDecodeur);
+  if (memoireDecodeur == blocReserve) rendreBlocImage();
+  else free(memoireDecodeur);
   memoireDecodeur = nullptr;
   decodeurOccupe = false;
 }
@@ -150,13 +156,44 @@ int dessinerBlocJpeg(JPEGDRAW *d) {
 
 // --- Affichage --------------------------------------------------------------
 
-void arreterImage() {
+// v1.23 : GIF de FOND figé sur son image en cours pour rendre le décodeur à
+// une mise à jour qui l'attend (voir commun.h, connexionDemandee). Le tampon
+// de fond et imageAffichee restent : les pages suivantes s'écrivent dessus.
+bool fondFige = false;
+void fermerGif() {
   if (gif) {
     if (gifOuvert) gif->close();
     gif->~AnimatedGIF();
     gif = nullptr;
   }
   gifOuvert = false;
+}
+void figerFondGif() {
+  if (!gifOuvert || !cibleImage) return;  // pas de GIF de fond ouvert
+  fermerGif();
+  rendreDecodeur();
+  fondFige = true;
+  nbFondsFiges++;
+}
+
+// v1.23 (23/12) : écran Images réglé long (jusqu'à 30 images de 300 s) : au
+// bout d'une minute d'attente, le GIF se fige sur son image en cours et rend
+// le décodeur. Avant, la mise à jour partait au bout de 90 s sans l'attendre,
+// et pouvait échouer faute de mémoire. Il repart ensuite (sequence.h).
+static const uint32_t ATTENTE_MAX_IMAGE_MS = 60000;
+bool imageFigee = false;
+void figerImage() {
+  if (!gifOuvert || cibleImage) return;
+  fermerGif();
+  rendreDecodeur();
+  imageFigee = true;
+  nbFondsFiges++;
+}
+
+void arreterImage() {
+  fermerGif();
+  fondFige = false;
+  imageFigee = false;
   imageAffichee = "";
   rendreDecodeur();  // v1.18 : mémoire rendue
   free(fondImage);
@@ -167,12 +204,34 @@ void arreterImage() {
 // versFond = false : sur la toile (affichée tout de suite pour un JPG) ;
 // true : dans le tampon de fond (Bourse II, compte à rebours), que l'appelant
 // affiche lui-même. false aussi si la mémoire manque (l'écran continue sans).
-bool ouvrirImage(const String &chemin, bool versFond = false) {
+// v1.23 : fixe = un GIF ne montre que sa première image et rend aussitôt le
+// décodeur (fond de la Bourse II : plus de conflit avec les connexions).
+// v1.23 : jamais pendant des connexions (sauf malgreConnexions, bouton
+// « Afficher » de la page) : « pas de connexion en cours → décodeur réservé »
+// d'un seul tenant, sous verrouRelais (commencerConnexions fait l'inverse sous
+// le même verrou). Une mise à jour seulement DEMANDÉE attend le décodeur :
+// l'écran Images montre ses images, la mise à jour part après. Refusée :
+// imageRepoussee, et l'image reste en attente (imageAffichee, fondFige pour
+// un fond), ouverte après la mise à jour.
+bool imageRepoussee = false;
+bool ouvrirImage(const String &chemin, bool versFond = false, bool fixe = false, bool malgreConnexions = false) {
   snprintf(etapeBoucle, sizeof etapeBoucle, "ouverture %s", chemin.c_str());
   arreterImage();
+  imageRepoussee = false;
+  portENTER_CRITICAL(&verrouRelais);
+  bool refusee = !malgreConnexions && connexionsEnCours;
+  if (!refusee) decodeurOccupe = true;  // réservé (la mémoire suit plus bas)
+  portEXIT_CRITICAL(&verrouRelais);
+  if (refusee) {
+    imageRepoussee = true;
+    nbImagesRepoussees++;
+    imageAffichee = chemin;
+    fondFige = versFond;
+    return false;
+  }
   if (versFond) {
     fondImage = (uint16_t *)malloc(LARGEUR * HAUTEUR * sizeof(uint16_t));
-    if (!fondImage) { nbEchecsMemoireImage++; return false; }
+    if (!fondImage) { nbEchecsMemoireImage++; decodeurOccupe = false; return false; }
     cibleImage = fondImage;
   }
   memset(tamponImage(), 0, LARGEUR * HAUTEUR * sizeof(uint16_t));  // noir
@@ -191,6 +250,13 @@ bool ouvrirImage(const String &chemin, bool versFond = false) {
     decalageY = (HAUTEUR - gif->getCanvasHeight()) / 2;
     gifOuvert = true;
     prochaineImageGif = 0;
+    if (fixe) {
+      int delai = 0;
+      bool lue = gif->playFrame(false, &delai) >= 0;
+      fermerGif();
+      rendreDecodeur();
+      if (!lue) { arreterImage(); return false; }
+    }
   } else {  // JPG : décodé d'un coup, le décodeur est rendu aussitôt
     JPEGDEC *jpeg = new (memoireDecodeur) JPEGDEC();
     bool ok = jpeg->open(chemin.c_str(), ouvrirFichier, fermerFichier, lireJpeg, positionnerJpeg, dessinerBlocJpeg);

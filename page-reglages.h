@@ -214,9 +214,24 @@ sans suffixe = bourse américaine). Recopiez-le dans une case ci-dessous, puis �
 <div class="ligne"><label>Nom de la société<input type="color" id="bCNom"></label><label>Prix<input type="color" id="bCPrix"></label></div>
 <p class="aide">Pour la Bourse et la Bourse II. La variation reste en vert (hausse) ou en rouge (baisse).</p>
 <button id="bCOrigine">Couleurs d'origine</button></section>
+<section data-o="bourse"><h2>Animations</h2>
+<label class="case"><input type="checkbox" data-anim="glissement"> Glissement : l'action suivante pousse la précédente</label>
+<label class="case"><input type="checkbox" data-anim="lignes"> Ligne par ligne : nom, cours, puis variation</label>
+<label class="case"><input type="checkbox" data-anim="compteur"> Compteur : le cours défile jusqu'à sa valeur</label>
+<label class="case"><input type="checkbox" data-anim="courbe"> Courbe tracée : elle se dessine de gauche à droite</label>
+<label class="case"><input type="checkbox" data-anim="fleche"> Flèche qui bat : ▲ monte, ▼ descend</label>
+<label class="case"><input type="checkbox" data-anim="eclat"> Éclat : un reflet passe sur le cours</label>
+<div class="ligne"><label>Vitesse des animations<select id="vAnim"><option value="tres_lente">Très lente</option><option value="lente">Lente</option>
+<option value="normale" selected>Normale</option><option value="rapide">Rapide</option></select></label></div>
+<div class="ligne"><label>Départ du compteur<select id="dCompteur"><option value="0" selected>0 % (depuis zéro)</option><option value="50">50 % du cours</option>
+<option value="80">80 % du cours</option><option value="90">90 % du cours</option><option value="95">95 % du cours</option></select></label></div>
+<p class="aide">Pour la Bourse et la Bourse II ; elles se combinent (glissement et ligne par ligne ensemble : en cascade).
+La flèche n'existe que sans courbe, la courbe tracée qu'avec.</p>
+<button class="montrer" data-ecran="bourse">Montrer sur l'écran</button></section>
 <section data-o="bourse"><h2>Bourse II : les cours sur une image</h2>
 <p class="aide">Les mêmes cours, en grand et sans courbe, écrits sur une de vos images : l'image est assombrie et le texte
-cerné de noir pour rester lisible ; un GIF reste animé. Quand vous choisissez une image, « Bourse II » est ajoutée
+cerné de noir pour rester lisible ; un GIF y reste fixe, sur sa première image (la mémoire ne suffit pas pour l'animer
+en chargeant les cours). Quand vous choisissez une image, « Bourse II » est ajoutée
 à l'ordre des écrans à l'enregistrement (s'il reste une étape libre). Pour ajouter une image : onglet Images.</p>
 <div class="ligne"><label>Image de fond<select id="bFond"></select></label></div>
 <img id="bFondApercu" class="fondApercu" alt="" hidden>
@@ -580,6 +595,10 @@ function remplir(r){
   const bo=r.bourse||{};
   $('bCNom').value=(bo.couleur_nom||COULEURS_BOURSE.nom).toLowerCase();$('bCPrix').value=(bo.couleur_prix||COULEURS_BOURSE.prix).toLowerCase();
   fondEnregistre=bo.fond||'';$('bFond').dataset.valeur=fondEnregistre;choisirFond();
+  document.querySelectorAll('[data-anim]').forEach(c=>c.checked=!bo.animations||bo.animations.includes(c.dataset.anim));  // v1.23
+  $('vAnim').value=bo.vitesse_animations||'normale';
+  { const d=String(bo.depart_compteur||0),s=$('dCompteur');  // valeur hors liste (réglée à la main) : ajoutée
+    if(![...s.options].some(o=>o.value===d))s.add(new Option(d+' %',d));s.value=d; }
   // v1.17 : liste « messages » (ancien format : un seul « message »)
   const lm=r.messages||(r.message&&r.message.texte?[r.message]:[]);
   $('messages').innerHTML='';lm.forEach(m=>ajouterMessage(m));if(!lm.length)ajouterMessage();
@@ -620,7 +639,8 @@ function lire(){
         couleur_nom:q('.cNom').value,couleur:q('.cDec').value,vitesse:q('.cVit').value,fond:q('.cFond').dataset.valeur||''}}),
     luminosite:{jour:NIVEAUX[n('lJour')],nuit:NIVEAUX[n('lNuit')],nuit_debut:n('nDebut'),nuit_fin:n('nFin'),mode_nuit:$('modeNuit').checked},
     maj:{meteo:n('mMeteo'),bourse_s:n('mBourse')},
-    bourse:{couleur_nom:$('bCNom').value,couleur_prix:$('bCPrix').value,fond:fondChoisi()},
+    bourse:{couleur_nom:$('bCNom').value,couleur_prix:$('bCPrix').value,fond:fondChoisi(),
+      animations:[...document.querySelectorAll('[data-anim]:checked')].map(c=>c.dataset.anim),vitesse_animations:$('vAnim').value,depart_compteur:+$('dCompteur').value},
     langue:$('langue').value,devise:$('devise').value,
     bourse_graphique:$('graphique').checked};
 }

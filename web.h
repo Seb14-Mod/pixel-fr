@@ -44,6 +44,7 @@ String jsonEtat() {
     j += ",\"heure\":\"" + String(tampon) + "\"";
   }
   j += ",\"ecran\":\"" + String(nomEcranAffiche()) + "\"";
+  j += ",\"page\":" + String(sousPage);  // v1.23 : page de l'écran (ex. n° d'action de la bourse, depuis 0)
   j += ",\"ecran_initialise\":" + String(ecranOk ? "true" : "false");
   j += ",\"ecran_eteint\":" + String(ecranEteint ? "true" : "false");
   j += ",\"images\":" + String(nbImages);
@@ -110,6 +111,9 @@ String jsonEtat() {
   j += ",\"https\":{\"reussies\":" + String(nbReussitesHttps) + ",\"echecs\":" + String(nbEchecsHttps) + "}";
   // v1.12 : point d'accès de configuration (jamais son mot de passe : il est sur
   // l'écran), réseau repris de GeekMagic (nom seulement), réglages déjà enregistrés ?
+  // v1.23 : coupures du WiFi et relances (reseau.h, surveillerWifi)
+  j += ",\"wifi_coupures\":" + String(nbCoupuresWifi) + ",\"wifi_raison\":" + String(raisonCoupureWifi) +
+       ",\"wifi_relances\":" + String(nbRelancesWifi) + ",\"wifi_duree_coupure_s\":" + String(dureeCoupureWifi);
   j += ",\"point_acces\":{\"actif\":" + String(modeSecours ? "true" : "false") + ",\"nom\":\"" + String(nomPointAcces) +
        "\",\"telephones\":" + String(modeSecours ? WiFi.softAPgetStationNum() : 0) + "}";
   j += ",\"wifi_geekmagic\":\"" + echapperJson(wifiGeekMagic) + "\"";
@@ -120,6 +124,8 @@ String jsonEtat() {
   // v1.18 : relances de mise à jour vues au démarrage ; images non ouvertes faute de mémoire
   j += ",\"maj_relances\":" + String(relancesVues);
   j += ",\"images_memoire_refusees\":" + String(nbEchecsMemoireImage);
+  j += ",\"fonds_figes\":" + String(nbFondsFiges);  // v1.23
+  j += ",\"images_repoussees\":" + String(nbImagesRepoussees);  // v1.23
   // v1.17 : message à l'écran, infos du moment remplacées (diagnostic)
   if (typeAffiche == ECRAN_MESSAGE) j += ",\"message_affiche\":\"" + echapperJson(messageAffiche) + "\"";
   j += "}";
@@ -466,6 +472,10 @@ void demarrerWeb() {
   serveur.on("/v.json", HTTP_GET, []() {
     serveur.send(200, "application/json; charset=utf-8", String("{\"m\": \"Pixel64x32\",\"v\":\"") + VERSION_FIRMWARE + "\"}");
   });
+  serveur.on("/memoire.json", HTTP_GET, []() {  // v1.23 : mémoire utile, journal des manques
+    noterEtape("web memoire");
+    serveur.send(200, "application/json; charset=utf-8", jsonMemoire());
+  });
   serveur.on("/etat.json", HTTP_GET, []() {
     noterEtape("web etat");
     serveur.send(200, "application/json; charset=utf-8", jsonEtat());
@@ -476,6 +486,10 @@ void demarrerWeb() {
   serveur.on("/capture.bmp", HTTP_GET, []() {
     noterEtape("web capture");
     if (!toile) { serveur.send(503, "text/plain; charset=utf-8", "écran non initialisé"); return; }
+    // v1.23 : ?t=… (ms) sur une page de bourse : cet instant de son animation,
+    // composé sur la toile sans toucher à l'écran (images de la présentation).
+    bool instant = serveur.hasArg("t") && (typeAffiche == ECRAN_BOURSE || typeAffiche == ECRAN_BOURSE2);
+    if (instant) dessinerBourseAffichee(serveur.arg("t").toInt(), false);
     constexpr uint32_t TAILLE_LIGNE = LARGEUR * 3, TAILLE = 54 + TAILLE_LIGNE * HAUTEUR;
     uint8_t entete[54] = {'B', 'M'};
     auto ecrire32 = [&entete](int pos, uint32_t v) { for (int k = 0; k < 4; k++) entete[pos + k] = (v >> (8 * k)) & 0xFF; };
@@ -498,6 +512,7 @@ void demarrerWeb() {
       }
       serveur.sendContent((const char *)ligne, TAILLE_LIGNE);
     }
+    if (instant) dessinerBourseAffichee(millis() - debutPage, false);  // la toile revient à l'instant présent
   });
   serveur.on("/suivant", HTTP_GET, []() {
     passerEcranSuivant();
@@ -530,6 +545,15 @@ void demarrerWeb() {
     if (!modeSecours) allumerPointAcces();
     finEssaiPointAcces = (millis() + minutes * 60000UL) | 1;
     repondre(true, "", ",\"nom\":\"" + String(nomPointAcces) + "\"");
+  });
+  // Essai de la surveillance du WiFi (v1.23) : l'écran quitte le WiFi de
+  // lui-même (code 8, le cas où le cœur ESP32 n'essaie plus) ; il doit revenir
+  // seul en 20 s environ. La box n'est pas touchée.
+  serveur.on("/diagnostic/couper-wifi", HTTP_POST, []() {
+    serveur.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
+    serveur.client().stop();
+    delay(300);
+    esp_wifi_disconnect();
   });
   // Essai de la relance automatique (v1.18) : le PROCHAIN firmware installé
   // échouera volontairement une fois au démarrage (voir pixel-fr.ino).
